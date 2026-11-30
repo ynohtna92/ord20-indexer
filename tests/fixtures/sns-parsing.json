@@ -1,0 +1,382 @@
+{
+  "revision": "7933f5d05d978fc226df8126026ed92f8c45d03b",
+  "python": "3.13.5",
+  "json5": "0.9.25",
+  "cases": [
+    {
+      "body": "alice.btc",
+      "name": "alice.btc",
+      "namespace": null
+    },
+    {
+      "body": " Alice.BTC trailing words",
+      "name": "alice.btc",
+      "namespace": null
+    },
+    {
+      "body": ".btc",
+      "name": ".btc",
+      "namespace": null
+    },
+    {
+      "body": "alice.",
+      "name": "alice.",
+      "namespace": null
+    },
+    {
+      "body": "a.b.c",
+      "name": null,
+      "namespace": null
+    },
+    {
+      "body": "a|b.btc",
+      "name": "a|b.btc",
+      "namespace": null
+    },
+    {
+      "body": "alice\u0000.btc",
+      "name": null,
+      "namespace": null
+    },
+    {
+      "body": "a\u001cb.btc",
+      "name": null,
+      "namespace": null
+    },
+    {
+      "body": "ΑΒΣ.btc",
+      "name": "αβσ.btc",
+      "namespace": null
+    },
+    {
+      "body": "İ.btc",
+      "name": "i̇.btc",
+      "namespace": null
+    },
+    {
+      "body": "名.btc",
+      "name": "名.btc",
+      "namespace": null
+    },
+    {
+      "body": " alice.btc",
+      "name": "alice.btc",
+      "namespace": null
+    },
+    {
+      "body": "1.2",
+      "name": "1.2",
+      "namespace": null
+    },
+    {
+      "body": ".2",
+      "name": ".2",
+      "namespace": null
+    },
+    {
+      "body": "1.",
+      "name": "1.",
+      "namespace": null
+    },
+    {
+      "body": "+1.2",
+      "name": "+1.2",
+      "namespace": null
+    },
+    {
+      "body": "null",
+      "name": null,
+      "namespace": null
+    },
+    {
+      "body": "true",
+      "name": null,
+      "namespace": null
+    },
+    {
+      "body": "NaN",
+      "name": null,
+      "namespace": null
+    },
+    {
+      "body": "Infinity",
+      "name": null,
+      "namespace": null
+    },
+    {
+      "body": "\"alice.btc\"",
+      "name": null,
+      "namespace": null
+    },
+    {
+      "body": "\"p-op-name.btc\"",
+      "name": "\"p-op-name.btc\"",
+      "namespace": null
+    },
+    {
+      "body": "[\"p\",\"op\",\"name\",\"alice.btc\"]",
+      "name": "[\"p\",\"op\",\"name\",\"alice.btc\"]",
+      "namespace": null
+    },
+    {
+      "body": "[\"alice.btc\"]",
+      "name": null,
+      "namespace": null
+    },
+    {
+      "body": "{}",
+      "name": null,
+      "namespace": null
+    },
+    {
+      "body": "{p:\"sns\",op:\"reg\",name:\"ALICE.BTC\"}",
+      "name": "alice.btc",
+      "namespace": null
+    },
+    {
+      "body": "{p:\"sns\",op:\"ns\",ns:\"DEMO trailing\"}",
+      "name": null,
+      "namespace": "demo"
+    },
+    {
+      "body": "{p:\"sns\",op:\"reg\",name:\"x.btc\",extra:NaN}",
+      "name": "x.btc",
+      "namespace": null
+    },
+    {
+      "body": "{p:\"sns\",op:\"reg\",name:\"x.btc\",extra:Infinity}",
+      "name": "x.btc",
+      "namespace": null
+    },
+    {
+      "body": "{p:\"sns\",op:\"ns\",ns:\"demo\",extra:NaN}",
+      "name": null,
+      "namespace": "demo"
+    },
+    {
+      "body": "{p:\"sns\",op:\"reg\",name:\"x.btc\",name:\"y.btc\"}",
+      "name": "y.btc",
+      "namespace": null
+    },
+    {
+      "body": "{p:\"sns\",op:\"reg\",name:42}",
+      "name": null,
+      "namespace": null
+    },
+    {
+      "body": "{p:\"SNS\",op:\"reg\",name:\"x.btc\"}",
+      "name": null,
+      "namespace": null
+    },
+    {
+      "body": "{p:\"sns\",op:\"reg\",name:\"x.btc\",}",
+      "name": "x.btc",
+      "namespace": null
+    },
+    {
+      "body": "/* comment */ {p:\"sns\",op:\"reg\",name:\"x.btc\"}",
+      "name": "x.btc",
+      "namespace": null
+    },
+    {
+      "body": "{p:\"sns\",op:\"ns\",ns:\"x.y\"}",
+      "name": null,
+      "namespace": null
+    },
+    {
+      "body": "{p:\"sns\",op:\"ns\",ns:\"x\u0000\"}",
+      "name": null,
+      "namespace": null
+    },
+    {
+      "body": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx.btc",
+      "name": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx.btc",
+      "namespace": null
+    },
+    {
+      "body": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx.btc",
+      "name": null,
+      "namespace": null
+    },
+    {
+      "body": "\talice.btc\tignored",
+      "name": "alice.btc",
+      "namespace": null
+    },
+    {
+      "body": "{p:\"sns\",op:\"reg\",name:\"alice.btc\\tignored\"}",
+      "name": "alice.btc",
+      "namespace": null
+    },
+    {
+      "body": "\nalice.btc\nignored",
+      "name": "alice.btc",
+      "namespace": null
+    },
+    {
+      "body": "{p:\"sns\",op:\"reg\",name:\"alice.btc\\nignored\"}",
+      "name": "alice.btc",
+      "namespace": null
+    },
+    {
+      "body": "\ralice.btc\rignored",
+      "name": "alice.btc",
+      "namespace": null
+    },
+    {
+      "body": "{p:\"sns\",op:\"reg\",name:\"alice.btc\\rignored\"}",
+      "name": "alice.btc",
+      "namespace": null
+    },
+    {
+      "body": "\u000balice.btc\u000bignored",
+      "name": "alice.btc",
+      "namespace": null
+    },
+    {
+      "body": "{p:\"sns\",op:\"reg\",name:\"alice.btc\\u000bignored\"}",
+      "name": "alice.btc",
+      "namespace": null
+    },
+    {
+      "body": "\falice.btc\fignored",
+      "name": "alice.btc",
+      "namespace": null
+    },
+    {
+      "body": "{p:\"sns\",op:\"reg\",name:\"alice.btc\\fignored\"}",
+      "name": "alice.btc",
+      "namespace": null
+    },
+    {
+      "body": "\u001calice.btc\u001cignored",
+      "name": "alice.btc",
+      "namespace": null
+    },
+    {
+      "body": "{p:\"sns\",op:\"reg\",name:\"alice.btc\\u001cignored\"}",
+      "name": "alice.btc",
+      "namespace": null
+    },
+    {
+      "body": "\u001dalice.btc\u001dignored",
+      "name": "alice.btc",
+      "namespace": null
+    },
+    {
+      "body": "{p:\"sns\",op:\"reg\",name:\"alice.btc\\u001dignored\"}",
+      "name": "alice.btc",
+      "namespace": null
+    },
+    {
+      "body": "\u001ealice.btc\u001eignored",
+      "name": "alice.btc",
+      "namespace": null
+    },
+    {
+      "body": "{p:\"sns\",op:\"reg\",name:\"alice.btc\\u001eignored\"}",
+      "name": "alice.btc",
+      "namespace": null
+    },
+    {
+      "body": "\u001falice.btc\u001fignored",
+      "name": "alice.btc",
+      "namespace": null
+    },
+    {
+      "body": "{p:\"sns\",op:\"reg\",name:\"alice.btc\\u001fignored\"}",
+      "name": "alice.btc",
+      "namespace": null
+    },
+    {
+      "body": "alice.btcignored",
+      "name": "alice.btc",
+      "namespace": null
+    },
+    {
+      "body": "{p:\"sns\",op:\"reg\",name:\"alice.btc\\u0085ignored\"}",
+      "name": "alice.btc",
+      "namespace": null
+    },
+    {
+      "body": " alice.btc ignored",
+      "name": "alice.btc",
+      "namespace": null
+    },
+    {
+      "body": "{p:\"sns\",op:\"reg\",name:\"alice.btc\\u1680ignored\"}",
+      "name": "alice.btc",
+      "namespace": null
+    },
+    {
+      "body": " alice.btc ignored",
+      "name": "alice.btc",
+      "namespace": null
+    },
+    {
+      "body": "{p:\"sns\",op:\"reg\",name:\"alice.btc\\u2000ignored\"}",
+      "name": "alice.btc",
+      "namespace": null
+    },
+    {
+      "body": " alice.btc ignored",
+      "name": "alice.btc",
+      "namespace": null
+    },
+    {
+      "body": "{p:\"sns\",op:\"reg\",name:\"alice.btc\\u2028ignored\"}",
+      "name": "alice.btc",
+      "namespace": null
+    },
+    {
+      "body": " alice.btc ignored",
+      "name": "alice.btc",
+      "namespace": null
+    },
+    {
+      "body": "{p:\"sns\",op:\"reg\",name:\"alice.btc\\u2029ignored\"}",
+      "name": "alice.btc",
+      "namespace": null
+    },
+    {
+      "body": " alice.btc ignored",
+      "name": "alice.btc",
+      "namespace": null
+    },
+    {
+      "body": "{p:\"sns\",op:\"reg\",name:\"alice.btc\\u202fignored\"}",
+      "name": "alice.btc",
+      "namespace": null
+    },
+    {
+      "body": " alice.btc ignored",
+      "name": "alice.btc",
+      "namespace": null
+    },
+    {
+      "body": "{p:\"sns\",op:\"reg\",name:\"alice.btc\\u205fignored\"}",
+      "name": "alice.btc",
+      "namespace": null
+    },
+    {
+      "body": "　alice.btc　ignored",
+      "name": "alice.btc",
+      "namespace": null
+    },
+    {
+      "body": "{p:\"sns\",op:\"reg\",name:\"alice.btc\\u3000ignored\"}",
+      "name": "alice.btc",
+      "namespace": null
+    },
+    {
+      "body": "﻿alice.btc﻿ignored",
+      "name": "﻿alice.btc﻿ignored",
+      "namespace": null
+    },
+    {
+      "body": "{p:\"sns\",op:\"reg\",name:\"alice.btc\\ufeffignored\"}",
+      "name": "alice.btc﻿ignored",
+      "namespace": null
+    }
+  ]
+}

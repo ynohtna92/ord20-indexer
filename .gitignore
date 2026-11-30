@@ -1,2 +1,10 @@
 /target
+/dist
 /.idea
+/data
+/.tmp
+*.redb
+*.redb.*
+
+.env
+!/.env.example

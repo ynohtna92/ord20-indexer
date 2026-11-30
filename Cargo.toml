@@ -1,22 +1,52 @@
 [package]
-name = "ord20-indexer"
-version = "0.0.1"
+name = "ord-metaprotocols"
+version = "0.1.0"
 edition = "2021"
+rust-version = "1.94.1"
+description = "Standalone Ordinal meta-protocols indexer"
+license = "GPL-3.0-only"
 
-# See more keys and their definitions at https://doc.rust-lang.org/cargo/reference/manifest.html
+[workspace]
+members = ["."]
+exclude = ["vendor/brc20-prog"]
+
+[features]
+default = ["brc20-execution"]
+brc20-execution = ["dep:brc20-prog", "dep:tracing-subscriber"]
+
+[profile.release]
+lto = "thin"
+codegen-units = 1
+strip = "debuginfo"
 
 [dependencies]
-bigdecimal = { version = "0.4.2", features = ["serde"] }
-diesel = { version = "2.1.3", features = ["postgres","numeric"] }
-dotenv = "0.15.0"
-lazy_static = "1.4.0"
-serde = { version = "1.0.192", features = ["derive"] }
-reqwest = { version = "0.11.22", features = ["json"] }
-futures = "0.3.29"
-tokio = { version = "1.34.0", features = ["rt", "rt-multi-thread", "macros"] }
-log = "0.4.20"
-ctrlc = { version = "3.4.1", features = ["termination"] }
-serde_json = "1.0.108"
-hex = "0.4.3"
-chrono = "0.4.31"
-env_logger = "0.10.1"
+anyhow = "1"
+axum = "0.8"
+bech32 = "0.9.1"
+bincode = "1.3.3"
+bitcoin = { version = "0.32.7", features = ["serde"] }
+bs58 = { version = "0.5", features = ["check"] }
+clap = { version = "4.5", features = ["derive", "env"] }
+dotenv = "0.15"
+env_logger = "0.11"
+futures = "0.3"
+hex = "0.4"
+json5 = "0.4"
+jiff = { version = "0.2", default-features = false, features = ["std"] }
+log = "0.4"
+libc = "0.2"
+redb = "2.6"
+reqwest = { version = "0.12", default-features = false, features = ["blocking", "json", "rustls-tls"] }
+serde = { version = "1", features = ["derive"] }
+serde_json = { version = "1", features = ["arbitrary_precision", "raw_value"] }
+sha3 = "0.11"
+tokio = { version = "1", features = ["rt-multi-thread", "macros", "net", "signal", "sync", "time"] }
+zstd = "0.13"
+
+[target.'cfg(target_os = "linux")'.dependencies]
+brc20-prog = { path = "vendor/brc20-prog", optional = true }
+tracing-subscriber = { version = "0.3", features = ["env-filter"], optional = true }
+
+[dev-dependencies]
+tempfile = "3"
+tower = { version = "0.5", features = ["util"] }

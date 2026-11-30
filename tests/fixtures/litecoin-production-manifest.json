@@ -1,0 +1,38 @@
+{
+  "chain": "litecoin",
+  "network": "Mainnet",
+  "plugin_setup": [
+    {
+      "id": "litemaps",
+      "kind": "maps",
+      "parameters": "{\"constraint\":\"canonical_block_height_lte_inscription_height\",\"mime\":\"opi_text_plain_prefix\",\"opi_revision\":\"7933f5d05d978fc226df8126026ed92f8c45d03b\",\"profile\":\"opi-classic-v2\",\"suffix\":\".litemap\"}"
+    },
+    {
+      "id": "ltc20",
+      "kind": "tokens",
+      "parameters": "{\"max_decimals\":18,\"network\":\"Mainnet\",\"opi_revision\":\"7933f5d05d978fc226df8126026ed92f8c45d03b\",\"profile\":\"opi-classic-v2\",\"protocol_tag\":\"ltc-20\",\"rules\":\"fixed-point-v1\",\"ticker_bytes\":[4,5]}"
+    },
+    {
+      "id": "ltc_names",
+      "kind": "names",
+      "parameters": "{\"all_domains\":false,\"constraint\":\"opi_sns\",\"opi_revision\":\"7933f5d05d978fc226df8126026ed92f8c45d03b\",\"profile\":\"opi-classic-v2\",\"suffix\":\".ltc\"}"
+    }
+  ],
+  "plugins": [
+    {
+      "id": "litemaps",
+      "version": "opi-numbered-claims-v1"
+    },
+    {
+      "id": "ltc20",
+      "version": "ltc20-fixed-point-v1/unicode-16.0.0"
+    },
+    {
+      "id": "ltc_names",
+      "version": "opi-sns-v2/unicode-(16, 0, 0)"
+    }
+  ],
+  "ruleset": "litecoin-ord-cf15b1ca/sparse-v2",
+  "schema": 6,
+  "start_height": 2424429
+}

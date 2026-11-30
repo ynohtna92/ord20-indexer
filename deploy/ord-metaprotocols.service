@@ -1,0 +1,36 @@
+[Unit]
+Description=Ord metaprotocols indexer
+After=network-online.target
+Wants=network-online.target
+RequiresMountsFor=/var/lib/ord-metaprotocols
+
+[Service]
+Type=simple
+User=ord-metaprotocols
+Group=ord-metaprotocols
+EnvironmentFile=/etc/ord-metaprotocols/indexer.env
+Environment=MALLOC_ARENA_MAX=2
+Environment=MALLOC_MMAP_THRESHOLD_=131072
+Environment=MALLOC_TRIM_THRESHOLD_=131072
+ExecStart=/usr/local/bin/ord-metaprotocols --data-dir /var/lib/ord-metaprotocols run
+WorkingDirectory=/var/lib/ord-metaprotocols
+StateDirectory=ord-metaprotocols
+StateDirectoryMode=0700
+UMask=0077
+Restart=no
+TimeoutStopSec=10m
+LimitNOFILE=65536
+NoNewPrivileges=true
+PrivateDevices=true
+PrivateTmp=true
+ProtectHome=true
+ProtectSystem=strict
+ReadWritePaths=/var/lib/ord-metaprotocols
+MemoryDenyWriteExecute=true
+RestrictSUIDSGID=true
+ProtectKernelTunables=true
+ProtectKernelModules=true
+ProtectControlGroups=true
+
+[Install]
+WantedBy=multi-user.target

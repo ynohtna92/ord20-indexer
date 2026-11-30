@@ -29,45 +29,35 @@ jobs:
           os: ubuntu-latest
           target_rustflags: ''
 
+    permissions:
+      contents: write
     runs-on: ${{matrix.os}}
 
     steps:
-    - uses: actions/checkout@v2
+    - uses: actions/checkout@v4
 
-    - name: Install Rust Toolchain Components
-      uses: actions-rs/toolchain@v1
+    - uses: dtolnay/rust-toolchain@1.94.1
       with:
-        override: true
-        target: ${{ matrix.target }}
-        toolchain: stable
+        targets: ${{ matrix.target }}
 
-    - name: Install Linux Dependencies
-      if: ${{ matrix.os == 'ubuntu-latest' }}
-      run: |
-        sudo apt-get update
-        sudo apt-get install musl-tools libssl-dev pkg-config
+    - name: Native build dependencies
+      if: runner.os == 'Linux'
+      run: sudo apt-get update && sudo apt-get install -y clang libclang-dev cmake pkg-config
 
-    - name: Install PostgreSQL (Windows)
-      if: ${{ matrix.os == 'windows-latest' }}
-      shell: bash
+    - name: Verify
       run: |
-        choco install postgresql --version=16 --force --params '/Password:postgres'
-        echo 'C:\Program Files\PostgreSQL\16\bin' >> $GITHUB_PATH
-        echo 'C:\Program Files\PostgreSQL\16\lib' >> $GITHUB_PATH
-
-    - name: Install PostgreSQL (MacOS)
-      if: ${{ matrix.os == 'macos-latest' }}
-      run: |
-        brew install postgresql@16
-        brew link postgresql@16 --force
+        python tools/verify-vendor.py
+        cargo test --locked --all-targets
 
     - name: Release Type
       id: release-type
+      env:
+        REF: ${{ github.ref }}
       run: |
-        if [[ ${{ github.ref }} =~ ^refs/tags/[0-9]+[.][0-9]+[.][0-9]+$ ]]; then
-            echo ::set-output name=value::release
+        if [[ "$REF" =~ ^refs/tags/v?[0-9]+[.][0-9]+[.][0-9]+$ ]]; then
+          echo value=release >> "$GITHUB_OUTPUT"
         else
-            echo ::set-output name=value::prerelease
+          echo value=prerelease >> "$GITHUB_OUTPUT"
         fi
 
     - name: Package
@@ -81,7 +71,7 @@ jobs:
       shell: bash
 
     - name: Publish Archive
-      uses: softprops/action-gh-release@v0.1.15
+      uses: softprops/action-gh-release@v2
       if: ${{ startsWith(github.ref, 'refs/tags/') }}
       with:
         draft: false

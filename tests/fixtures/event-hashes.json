@@ -1,0 +1,371 @@
+{
+  "revision": "7933f5d05d978fc226df8126026ed92f8c45d03b",
+  "reference": "Executed pinned OPI sns_index Python get_sha256_hash/get_register_event_str/get_ns_register_event_str; BRC20 strings from types/events; ledger rows from API JS",
+  "vectors": [
+    {
+      "rows": [],
+      "block_event_hash": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "second_cumulative_event_hash": "3b7546ed79e3e5a7907381b093c5a182cbf364c5dd0443dfa956c8cca271cc33"
+    },
+    {
+      "rows": [
+        "register;00i0;alice.btc;btc",
+        "ns_register;01i0;demo"
+      ],
+      "block_event_hash": "0e8e37d28002da09897d7136135d9f653f3267e29ec3ece56efc229f22ed453a",
+      "second_cumulative_event_hash": "0e64d428c5eed7eedefc84894912fd008fa74999b6d092f32b773cad4842bd21"
+    },
+    {
+      "rows": [
+        "inscribe;00i0;0",
+        "inscribe;01i0;10"
+      ],
+      "block_event_hash": "34fb28184ea407e4f90222f98f069574915487380ce883b7341d8701f519506d",
+      "second_cumulative_event_hash": "41a1f65994524da451103caaa292ca8c7c4e61cefe7a1f020e3be4cbf0a0aba9"
+    },
+    {
+      "rows": [
+        "deploy-inscribe;00i0;0014abcd;test;TEST;100.00;2;100.00;false",
+        "mint-inscribe;01i0;0014abcd;test;tEsT;0.01;",
+        "transfer-inscribe;02i0;0014abcd;test;TEST;0.01",
+        "transfer-transfer;02i0;0014abcd;;test;TEST;0.01"
+      ],
+      "block_event_hash": "073eaba3bc535b06d3ed5094c49a15482eaf527f15f9e19d5cc6e0229a506c77",
+      "second_cumulative_event_hash": "23cb16a8d27e957ff7bf9ea3698c41efa67049ad1dc3b36bc53c79801b8aabdb"
+    },
+    {
+      "rows": [
+        "register;00i0;名.btc;btc",
+        "register;01i0;a|b.btc;btc"
+      ],
+      "block_event_hash": "8b529612c2684e7ee73a1ed657ace2a5449fabf359913e1ecad69e798145c653",
+      "second_cumulative_event_hash": "3283e54d6396ef71d9a7cfff48ae21199d9bd6e8ac358f4027ae0bc0d3b2317e"
+    },
+    {
+      "rows": [
+        "0014abcd;test;10000000000000000;0",
+        "0014ffff;test;1000000000000000000;1000000000000000000"
+      ],
+      "block_event_hash": "78013e09aa5ad1ed5cd3873d503f034d27bdbd96542c6c5e9d9bef49a38369df",
+      "second_cumulative_event_hash": "c3de8e274c2db060350632c369944563ffaa0aedea4e0a3ec00646ee502b3a19"
+    }
+  ],
+  "identities": {
+    "bitcoin": {
+      "manifest": {
+        "chain": "bitcoin",
+        "network": "Regtest",
+        "plugin_setup": [
+          {
+            "id": "bitmaps",
+            "kind": "maps",
+            "parameters": "{\"constraint\":\"canonical_block_height_lte_inscription_height\",\"mime\":\"opi_text_plain_prefix\",\"opi_revision\":\"7933f5d05d978fc226df8126026ed92f8c45d03b\",\"profile\":\"opi-classic-v2\",\"suffix\":\".bitmap\"}"
+          },
+          {
+            "id": "bns",
+            "kind": "names",
+            "parameters": "{\"all_domains\":true,\"constraint\":\"opi_sns\",\"opi_revision\":\"7933f5d05d978fc226df8126026ed92f8c45d03b\",\"profile\":\"opi-classic-v2\",\"suffix\":\".btc\"}"
+          },
+          {
+            "id": "brc20",
+            "kind": "tokens",
+            "parameters": "{\"max_decimals\":18,\"network\":\"Regtest\",\"opi_revision\":\"7933f5d05d978fc226df8126026ed92f8c45d03b\",\"profile\":\"opi-classic-v2\",\"protocol_tag\":\"brc-20\",\"rules\":\"fixed-point-v1\",\"ticker_bytes\":[4,5]}"
+          }
+        ],
+        "plugins": [
+          {
+            "id": "bitmaps",
+            "version": "opi-numbered-claims-v1"
+          },
+          {
+            "id": "bns",
+            "version": "opi-sns-v2/unicode-(16, 0, 0)"
+          },
+          {
+            "id": "brc20",
+            "version": "brc20-fixed-point-v1/unicode-16.0.0"
+          }
+        ],
+        "ruleset": "bitcoin-ord/sparse-v1",
+        "schema": 4,
+        "start_height": 0
+      },
+      "report": {
+        "algorithm": "sha256",
+        "checkpoint": {
+          "hash": "19e0dffb74d3f656a3c967166dac15ae0c6863e7da107a712fa5a58592095087",
+          "height": 1,
+          "previous_hash": "0f9188f13cb7b2c71f2a335e3a4fc328bf5beb436012afca590b1a11466e2206",
+          "timestamp": 1
+        },
+        "checkpoint_commitment": "cd472230e6824a5c357ca680d5bcf109ac9fd581fd5bcd7f7ea6cada0f9d66cf",
+        "context": {
+          "chain": "bitcoin",
+          "network": "Regtest",
+          "start_height": 0
+        },
+        "encoding": "ord-metaprotocol-state-v1",
+        "engine": {
+          "hash": "b579e630d0c2dbaa1c29f4982126f3ddc8b36b2e59d40bb98823fb3d23759388",
+          "records": 2,
+          "schema": "opi-inscription-engine-v1"
+        },
+        "index_ruleset": "bitcoin-ord/sparse-v1",
+        "plugins": [
+          {
+            "hash": "535ac99803bc8c7a3d2d3afc2ca8e1491a498db13ccbd3e1ece1ecb32f5b94f4",
+            "id": "bitmaps",
+            "parameters": {
+              "constraint": "canonical_block_height_lte_inscription_height",
+              "mime": "opi_text_plain_prefix",
+              "opi_revision": "7933f5d05d978fc226df8126026ed92f8c45d03b",
+              "profile": "opi-classic-v2",
+              "suffix": ".bitmap"
+            },
+            "records": 2,
+            "schema": "map-ledger-v1",
+            "version": "opi-numbered-claims-v1"
+          },
+          {
+            "hash": "62fed0e9a57ac49989d21ff7dc48334402cda0a02808da36eaf62ec164b48376",
+            "id": "bns",
+            "parameters": {
+              "all_domains": true,
+              "constraint": "opi_sns",
+              "opi_revision": "7933f5d05d978fc226df8126026ed92f8c45d03b",
+              "profile": "opi-classic-v2",
+              "suffix": ".btc"
+            },
+            "records": 2,
+            "schema": "opi-sns-ledger-v1",
+            "version": "opi-sns-v2/unicode-(16, 0, 0)"
+          },
+          {
+            "hash": "58a57030d89ead9bee88589378a3e2015f71a6fe077bf893b7c9dea0f280bfbc",
+            "id": "brc20",
+            "parameters": {
+              "max_decimals": 18,
+              "network": "Regtest",
+              "opi_revision": "7933f5d05d978fc226df8126026ed92f8c45d03b",
+              "profile": "opi-classic-v2",
+              "protocol_tag": "brc-20",
+              "rules": "fixed-point-v1",
+              "ticker_bytes": [
+                4,
+                5
+              ]
+            },
+            "records": 3,
+            "schema": "opi-classic-token-ledger-v1",
+            "version": "brc20-fixed-point-v1/unicode-16.0.0"
+          }
+        ],
+        "state_hash": "beaee42960ae395c944cfeb97c70ca5ea4ae8ac481a7974e232e6ea9f266d334"
+      },
+      "storage_hash": "591f504bcbe58121e96fc6b8bd0f5ed612fb25e454f35f27605e385fbb6fe0c6"
+    },
+    "litecoin": {
+      "manifest": {
+        "chain": "litecoin",
+        "network": "Regtest",
+        "plugin_setup": [
+          {
+            "id": "litemaps",
+            "kind": "maps",
+            "parameters": "{\"constraint\":\"canonical_block_height_lte_inscription_height\",\"mime\":\"opi_text_plain_prefix\",\"opi_revision\":\"7933f5d05d978fc226df8126026ed92f8c45d03b\",\"profile\":\"opi-classic-v2\",\"suffix\":\".litemap\"}"
+          },
+          {
+            "id": "ltc20",
+            "kind": "tokens",
+            "parameters": "{\"max_decimals\":18,\"network\":\"Regtest\",\"opi_revision\":\"7933f5d05d978fc226df8126026ed92f8c45d03b\",\"profile\":\"opi-classic-v2\",\"protocol_tag\":\"ltc-20\",\"rules\":\"fixed-point-v1\",\"ticker_bytes\":[4,5]}"
+          },
+          {
+            "id": "ltc_names",
+            "kind": "names",
+            "parameters": "{\"all_domains\":false,\"constraint\":\"opi_sns\",\"opi_revision\":\"7933f5d05d978fc226df8126026ed92f8c45d03b\",\"profile\":\"opi-classic-v2\",\"suffix\":\".ltc\"}"
+          }
+        ],
+        "plugins": [
+          {
+            "id": "litemaps",
+            "version": "opi-numbered-claims-v1"
+          },
+          {
+            "id": "ltc20",
+            "version": "ltc20-fixed-point-v1/unicode-16.0.0"
+          },
+          {
+            "id": "ltc_names",
+            "version": "opi-sns-v2/unicode-(16, 0, 0)"
+          }
+        ],
+        "ruleset": "litecoin-ord-cf15b1ca/sparse-v2",
+        "schema": 4,
+        "start_height": 0
+      },
+      "report": {
+        "algorithm": "sha256",
+        "checkpoint": {
+          "hash": "19e0dffb74d3f656a3c967166dac15ae0c6863e7da107a712fa5a58592095087",
+          "height": 1,
+          "previous_hash": "530827f38f93b43ed12af0b3ad25a288dc02ed74d6d7857862df51fc56c416f9",
+          "timestamp": 1
+        },
+        "checkpoint_commitment": "9e0078d1ddf26e35c09c16cfe287b81ef3b1c9e1c0b6f543ca4382f12edd37d3",
+        "context": {
+          "chain": "litecoin",
+          "network": "Regtest",
+          "start_height": 0
+        },
+        "encoding": "ord-metaprotocol-state-v1",
+        "engine": {
+          "hash": "7deb5851ce56b9cac03468690dc35464607f07ecdf890efcd25082175af343ac",
+          "records": 2,
+          "schema": "opi-inscription-engine-v1"
+        },
+        "index_ruleset": "litecoin-ord-cf15b1ca/sparse-v2",
+        "plugins": [
+          {
+            "hash": "702cc83bda1adf9c209e3471776ec99aef436e37653f213f55ceac3847015df3",
+            "id": "litemaps",
+            "parameters": {
+              "constraint": "canonical_block_height_lte_inscription_height",
+              "mime": "opi_text_plain_prefix",
+              "opi_revision": "7933f5d05d978fc226df8126026ed92f8c45d03b",
+              "profile": "opi-classic-v2",
+              "suffix": ".litemap"
+            },
+            "records": 2,
+            "schema": "map-ledger-v1",
+            "version": "opi-numbered-claims-v1"
+          },
+          {
+            "hash": "271df54abaee8be0f97384c8bd2641a5cb171f5d4d4f362e1f851f7e32399fd8",
+            "id": "ltc20",
+            "parameters": {
+              "max_decimals": 18,
+              "network": "Regtest",
+              "opi_revision": "7933f5d05d978fc226df8126026ed92f8c45d03b",
+              "profile": "opi-classic-v2",
+              "protocol_tag": "ltc-20",
+              "rules": "fixed-point-v1",
+              "ticker_bytes": [
+                4,
+                5
+              ]
+            },
+            "records": 3,
+            "schema": "opi-classic-token-ledger-v1",
+            "version": "ltc20-fixed-point-v1/unicode-16.0.0"
+          },
+          {
+            "hash": "3de41af15c55ec5f713e07716c8e95514c430fbed7c0fbd6ed15f440b2d6428f",
+            "id": "ltc_names",
+            "parameters": {
+              "all_domains": false,
+              "constraint": "opi_sns",
+              "opi_revision": "7933f5d05d978fc226df8126026ed92f8c45d03b",
+              "profile": "opi-classic-v2",
+              "suffix": ".ltc"
+            },
+            "records": 0,
+            "schema": "opi-sns-ledger-v1",
+            "version": "opi-sns-v2/unicode-(16, 0, 0)"
+          }
+        ],
+        "state_hash": "510cd5dd7eb4f5c8665abb9c95243b9e6e962944f20ed77d2e5e197e368a436a"
+      },
+      "storage_hash": "f534991a2fc71accfb8c6637907aee9dd9c9427a243fee5d2cece8388c03ca52"
+    },
+    "dogecoin": {
+      "manifest": {
+        "chain": "dogecoin",
+        "network": "Regtest",
+        "plugin_setup": [
+          {
+            "id": "dogemaps",
+            "kind": "maps",
+            "parameters": "{\"constraint\":\"canonical_block_height_lte_inscription_height\",\"mime\":\"opi_text_plain_prefix\",\"opi_revision\":\"7933f5d05d978fc226df8126026ed92f8c45d03b\",\"profile\":\"opi-classic-v2\",\"suffix\":\".dogemap\"}"
+          },
+          {
+            "id": "drc20",
+            "kind": "tokens",
+            "parameters": "{\"max_decimals\":18,\"network\":\"Regtest\",\"opi_revision\":\"7933f5d05d978fc226df8126026ed92f8c45d03b\",\"profile\":\"opi-classic-v2\",\"protocol_tag\":\"drc-20\",\"rules\":\"fixed-point-v1\",\"ticker_bytes\":[4,5]}"
+          }
+        ],
+        "plugins": [
+          {
+            "id": "dogemaps",
+            "version": "opi-numbered-claims-v1"
+          },
+          {
+            "id": "drc20",
+            "version": "drc20-fixed-point-v1/unicode-16.0.0"
+          }
+        ],
+        "ruleset": "doginals-script-sig/sparse-v1",
+        "schema": 4,
+        "start_height": 0
+      },
+      "report": {
+        "algorithm": "sha256",
+        "checkpoint": {
+          "hash": "19e0dffb74d3f656a3c967166dac15ae0c6863e7da107a712fa5a58592095087",
+          "height": 1,
+          "previous_hash": "3d2160a3b5dc4a9d62e7e66a295f70313ac808440ef7400d6c0772171ce973a5",
+          "timestamp": 1
+        },
+        "checkpoint_commitment": "799dbc55857e5b75f44d66a90fbb509906ce63098523881d69886b8a7ba3b92a",
+        "context": {
+          "chain": "dogecoin",
+          "network": "Regtest",
+          "start_height": 0
+        },
+        "encoding": "ord-metaprotocol-state-v1",
+        "engine": {
+          "hash": "f17505859f78ba77cfc252ad63fe000539c1429462468be6e0bb1239de8025cc",
+          "records": 2,
+          "schema": "opi-inscription-engine-v1"
+        },
+        "index_ruleset": "doginals-script-sig/sparse-v1",
+        "plugins": [
+          {
+            "hash": "1123d33c32824739012d49cb389c28880b51230b8b171c9d45cc6a113e3c17dc",
+            "id": "dogemaps",
+            "parameters": {
+              "constraint": "canonical_block_height_lte_inscription_height",
+              "mime": "opi_text_plain_prefix",
+              "opi_revision": "7933f5d05d978fc226df8126026ed92f8c45d03b",
+              "profile": "opi-classic-v2",
+              "suffix": ".dogemap"
+            },
+            "records": 2,
+            "schema": "map-ledger-v1",
+            "version": "opi-numbered-claims-v1"
+          },
+          {
+            "hash": "f3b417dcc015255da4149b1083720f360b2d0b626f35f42c64bc3415a25e88b2",
+            "id": "drc20",
+            "parameters": {
+              "max_decimals": 18,
+              "network": "Regtest",
+              "opi_revision": "7933f5d05d978fc226df8126026ed92f8c45d03b",
+              "profile": "opi-classic-v2",
+              "protocol_tag": "drc-20",
+              "rules": "fixed-point-v1",
+              "ticker_bytes": [
+                4,
+                5
+              ]
+            },
+            "records": 3,
+            "schema": "opi-classic-token-ledger-v1",
+            "version": "drc20-fixed-point-v1/unicode-16.0.0"
+          }
+        ],
+        "state_hash": "898013546bff45a549ba5a59a5cd5f148fd22759c9f0827a341ab00232cb8721"
+      },
+      "storage_hash": "49ff5a69b7ce3247858130f024e6e125c192958b98cbddf911078f297db45cfe"
+    }
+  }
+}

@@ -1,0 +1,6 @@
+[toolchain]
+# Shared compiler for the indexer and pinned BRC-20 execution component.
+# Consensus text rules use committed Unicode 16/17 tables, independent of rustc.
+channel = "1.94.1"
+profile = "minimal"
+components = ["clippy", "rustfmt"]

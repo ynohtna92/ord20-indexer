@@ -1,193 +1,95 @@
-<!-- PROJECT LOGO -->
-<div align="center">
-  <h3 align="center">Ord20 Indexer (ord-20) library</h3>
+# ord-metaprotocols 0.1.0
 
-  <p align="center">
-    This indexer fully implements the ordinals meta protocol of brc-20/ltc-20/drc-20 to hereby be known as ord-20.
-    <br />
-    <br />
-    <a href="https://github.com/ynohtna92/ord20-indexer/issues">Report Bug</a>
-    ·
-    <a href="https://github.com/ynohtna92/ord20-indexer/issues">Request Feature</a>
-  </p>
-</div>
+Standalone Ordinal meta-protocols indexer for Bitcoin, Litecoin and Dogecoin.
+Reads directly from Core, follows the tip and runs token, name and map plugins.
+No ord server, PostgreSQL or wallet required.
 
-<!-- TABLE OF CONTENTS -->
-<details>
-  <summary>Table of Contents</summary>
-  <ol>
-    <li>
-      <a href="#about-the-project">About The Project</a>
-    </li>
-    <li>
-      <a href="#getting-started">Getting Started</a>
-      <ul>
-        <li><a href="#prerequisites">Prerequisites</a></li>
-        <li><a href="#installation">Installation</a></li>
-      </ul>
-    </li>
-    <li><a href="#roadmap">Roadmap</a></li>
-    <li><a href="#contributing">Contributing</a></li>
-    <li><a href="#license">License</a></li>
-    <li><a href="#contact">Contact</a></li>
-  </ol>
-</details>
+| Chain | Plugins | Names and maps |
+| --- | --- | --- |
+| Bitcoin | `brc20`, `bns`, `bitmaps` | SNS including `.btc` and `.sats`; `.bitmap` |
+| Litecoin | `ltc20`, `ltc_names`, `litemaps` | `.ltc`; `.litemap` |
+| Dogecoin | `drc20`, `dogemaps` | `.dogemap` |
 
-<!-- ABOUT THE PROJECT -->
-## About The Project
+## Install and run
 
-Developers of the meta protocol ord-20 can integrate this indexer in the code according to their needs.
+Use an unpruned Core node with a synchronized transaction index (`txindex=1`).
+Linux builds include BRC-20 execution in the same executable. Building requires
+Rust 1.94.1, a C/C++ compiler, Clang/libclang, CMake and pkg-config.
 
-Once the indexer is started and connected to a local ordinals server, it will process each block one by one and populate the postgreSQL database with a detailed list of all token information, holder balances, and inscription transfer history.
+```sh
+cargo build --release --locked
+sudo install -d -m 0755 /usr/local/libexec/ord-metaprotocols
+sudo install -m 0755 target/release/ord-metaprotocols /usr/local/libexec/ord-metaprotocols/
+sudo ln -sfn /usr/local/libexec/ord-metaprotocols/ord-metaprotocols /usr/local/bin/ord-metaprotocols
+cp .env.example .env
+```
 
-<!-- GETTING STARTED -->
-## Getting Started
-Ord20 Indexer and its prerequisites can be installed from the command line.
+Edit `.env`: set `RPC_URL` and either `RPC_COOKIE_FILE` or
+`RPC_USER`/`RPC_PASSWORD`. The example selects Bitcoin mainnet and the standard
+protocol profile. Set `CHAIN=litecoin` or `CHAIN=dogecoin` for another chain;
+each chain needs its own `DATA_DIR` and HTTP port.
 
-### Prerequisites
-1. Install Rust and its Dependencies
-    ```sh
-    curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | sh
-    ```
-    This project is developed with rust and can be built from source.
+```sh
+ord-metaprotocols run
+```
 
-    ```sh
-   # Linux dependencies
-    sudo apt install libpq-dev libssl-dev
-    ```
+## Linux service
 
-2. Install PostgreSQL
-* PostgreSQL (Linux)
-  ```sh
-  sudo apt-get install postgresql postgresql-client
-  ```
-  Start PostgreSQL CLI as the `postgres` user
-  ```
-  sudo -u postgres psql
-  ```
-  Modify the PostgreSQL password
-  ```
-  sudo -u postgres psql
-  \password
-  
-  # Set a unique password and modify .env otherwise set to 'password'
-  ```
-* PostgreSQL (Mac)
-  ```sh
-  brew install postgresql
-  ```
-  Start the server:
-  ```
-  brew services start postgresql
-  ```
+From the source checkout or extracted release, install the binary above, then:
 
-3. Install Diesel
-    ```sh
-    cargo install diesel_cli --no-default-features --features postgres
-    ```
+```sh
+sudo useradd --system --home /var/lib/ord-metaprotocols --shell /usr/sbin/nologin ord-metaprotocols
+sudo install -d -m 0750 /etc/ord-metaprotocols
+sudo install -m 0600 .env.example /etc/ord-metaprotocols/indexer.env
+sudoedit /etc/ord-metaprotocols/indexer.env
+sudo install -m 0644 deploy/ord-metaprotocols.service /etc/systemd/system/
+sudo systemctl daemon-reload
+sudo systemctl enable --now ord-metaprotocols
+```
 
-### Installation
+Configure RPC access before starting. The service uses
+`/var/lib/ord-metaprotocols/index.redb`; cookie files must be readable by its
+user and outside protected home directories. Release archives contain the
+ready-built binary: install `./ord-metaprotocols` instead of building it.
 
-1. Clone the repo and build the binary
-   ```sh
-   git clone https://github.com/ynohtna92/ord20-indexer.git
-   cd ord20-indexer
-   cargo build --release
-   ```
+## Monitor and query
 
-2. Download Litecoin core 0.21.2.2 from official website https://litecoin.org/
-    ```sh
-    tar -zxvf litecoin-0.21.2.2-x86_64-linux-gnu.tar.gz
-    sudo install -m 0755 -o root -g root -t /usr/local/bin ~/litecoin-0.21.2.2/bin/*
-    ```
+```sh
+ord-metaprotocols monitor --once
+curl -fsS http://127.0.0.1:8080/v1/status
+curl -fsS http://127.0.0.1:8080/v1/bns/alice.sats
+journalctl -u ord-metaprotocols -f
+```
 
-3. Edit the `litecoin.conf` file of the full node
-    ```
-    cd ~/.litecoin
-    vi litecoin.conf
-    ```
-    Add the following configurations and save
-    ```
-    txindex=1
-    rpcserialversion=1
-    ```
+Status shows height, block time, progress, block/data rates, ETA and database
+size, plus persisted initial-sync time. Query a running service through HTTP; local database commands require
+the indexer to be stopped.
+Per-block summaries log at INFO. Use `RUST_LOG=warn,ord_metaprotocols=debug`
+for transaction and staged entry-change details.
 
-5. Run the Litecoin full node until it is fully synchronised (depend on your network, it will generally take up to several hours to days to sync)
+## Configuration and data
 
-6. Clone the ordinals repo and build the ord server.
-    ```sh
-    git clone https://github.com/ynohtna92/ord-litecoin.git
-    cd ord-litecoin
-    git checkout api-15
-    cargo build --release
-    ```
+For Bitcoin mainnet, use [native Bitcoin deployment](docs/operations.md).
+It runs BRC-20, SNS and bitmap in one database with a pinned local BRC-20
+execution component. Both services use the same executable and configuration. Select `BITCOIN_NATIVE=true` explicitly; `standard` alone
+retains the older classic semantics. Existing classic databases require a
+separate historical replay and verification before cutover. Changing a flag
+cannot upgrade historical protocol state.
 
-7. Run the ordinals server, and allow it to fully synchronise.
-    ```
-    ./ord server -j
-    ```
+See [.env.example](.env.example) for settings and `ord-metaprotocols --help`
+for commands. `PLUGINS` selects a subset of the chain's plugins;
+`UNDO_RETENTION_BLOCKS` overrides rollback retention (Bitcoin 106, Litecoin 26,
+Dogecoin 106). `PREFETCH_BLOCKS` defaults to 4.
 
-8. Configure the ord20-indexer in your `.env` file.
-    ```
-    # The ordinals metaprotocol to index (brc-20, ltc-20, drc-20)
-    META_PROTOCOL=ltc-20
-    
-    # Starting index block height
-    START_BLOCK=2465225
-    
-    # How many blocks to stay behind to reduce the impact of block reorganisations (0 = disabled, 6 = recommended)
-    BLOCKS_BEHIND=6
-    
-    # The ordinals server address (https://ordinals.com/, https://ordinalslite.com/, http://localhost/)
-    ORDINALS_BASE_URL=http://localhost/
-    
-    # The postgres database credentials and url
-    DATABASE_URL=postgres://postgres:password@localhost/ord20-indexer
-    ```
+The index stores sparse inscription tracking and protocol history, not all UTXOs
+or inscription media. Litecoin MWEB is discarded. Node requests are read-only;
+external hash reporting is disabled by default. Set `OPI_REPORTING=true` or
+`--opi-reporting` to submit native Bitcoin BRC-20, SNS and bitmap hashes to
+OPI.network. Each plugin has independent hashes.
 
-9. Create database and then run the database installation scripts
-    ```
-    sudo -u postgres -p password createdb ord20-indexer
-    diesel migration run
-    ```
+[API](docs/api.md) · [Operations](docs/operations.md) ·
+[Chains](docs/chain-profiles.md) · [State hashes](docs/state-hashing.md) ·
+[Development](docs/development.md)
 
-10. Run the ord-20 indexer
-    ```
-    ./target/release/ord20-indexer
-    ```
-
-<!-- ROADMAP -->
-## Roadmap
-
-- [ ] Extend the application to cover multiple ordinal meta protocols.
-- [ ] Index directly from full nodes using the binary data found in blocks and transactions
-
-See the [open issues](https://github.com/ynohtna92/ord20-indexer/issues) for a full list of proposed features (and known issues).
-
-<!-- CONTRIBUTING -->
-## Contributing
-
-Contributions are what make the open source community such an amazing place to learn, inspire, and create. Any contributions you make are **greatly appreciated**.
-
-If you have a suggestion that would make this better, please fork the repo and create a pull request. You can also simply open an issue with the tag "enhancement".
-Don't forget to give the project a star! Thanks again!
-
-1. Fork the Project
-2. Create your Feature Branch (`git checkout -b feature/AmazingFeature`)
-3. Commit your Changes (`git commit -m 'Add some AmazingFeature'`)
-4. Push to the Branch (`git push origin feature/AmazingFeature`)
-5. Open a Pull Request
-
-<!-- LICENSE -->
-## License
-
-Distributed under the GNU v3 License. See `LICENSE.txt` for more information.
-
-<!-- CONTACT -->
-## Contact
-
-Twitter/X - [@anthonyonchain](https://twitter.com/anthonyonchain)
-
-Project Link: [https://github.com/ynohtna92/ord20-indexer.git](https://github.com/ynohtna92/ord20-indexer.git)
-
-<p align="right">(<a href="#readme-top">back to top</a>)</p>
+GNU GPL version 3 only: [license](LICENSE.txt).
+Required dependency notices: [THIRD_PARTY.md](THIRD_PARTY.md).

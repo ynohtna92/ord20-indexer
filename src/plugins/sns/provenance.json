@@ -1,0 +1,22 @@
+{
+  "upstream_revision": "c8482c023266624fcae53700faf51869169ad5d5",
+  "source": "https://github.com/bestinslot-xyz/OPI/tree/c8482c023266624fcae53700faf51869169ad5d5/crates/opi-sns",
+  "files": {
+    "json5.rs": {
+      "upstream_sha256": "4d903f5c738a38e9c23a7d663fcb479906aea27333e2b9062d5a6f4b23d87c32",
+      "changes": "Attribution, local import paths and equivalent nested-if syntax for Rust 2021 instead of a Rust 2024 let-chain; rustfmt may reformat."
+    },
+    "unicode.rs": {
+      "upstream_sha256": "cec65123c9d4b871748e4fb4fd793fc83bbfca2d76358a934fc4995d57093f37",
+      "changes": "Attribution and local module import paths only; rustfmt may reformat."
+    },
+    "unicode_tables.rs": {
+      "upstream_sha256": "b6faca49a646d2089f8311ec33acfdb55878196b4597d01cd00dcd9892b89ce9",
+      "changes": "Attribution and local module import paths only; rustfmt may reformat."
+    },
+    "spec_vectors.json": {
+      "upstream_sha256": "6823acd46dfdb9ccf26a9aae0fa70cbc5de91e61b88cb08d18ce32101ed1407f",
+      "changes": "None; captured oracle vectors, not upstream executable code."
+    }
+  }
+}

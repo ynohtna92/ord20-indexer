@@ -1,0 +1,10 @@
+.git
+.tmp
+.env
+.env.*
+!.env.example
+.idea
+target
+dist
+**/*.redb
+**/*.redb.*

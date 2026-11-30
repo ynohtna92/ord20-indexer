@@ -1,0 +1,116 @@
+[package]
+name = "brc20-prog"
+version = "0.17.0"
+edition = "2021"
+license = "Apache-2.0"
+description = "BRC20 programmable module - Smart contract execution engine compatible with BRC20 standard"
+homepage = "https://docs.brc20.build"
+repository = "https://github.com/bestinslot-xyz/brc20-programmable-module"
+rust-version = "1.94.1"
+
+[dependencies]
+alloy = { version = "2.5.0", features = [
+    "consensus",
+    "eips",
+    "network",
+    "rlp",
+    "rpc",
+    "signers",
+    "sol-types",
+] }
+alloy-rlp = "0.3.16"
+alloy-rpc-types-trace = "2.5.0"
+alloy-sol-types = "1.7.3"
+base64 = "0.23.1"
+# Verification rules are consensus: a new bip322 release needs an activation height (see engine/hardforks.rs).
+bip322 = { version = "0.0.11", optional = true }
+bitcoin = { version = "0.32.7", optional = true }
+bitcoincore-rpc = { version = "0.19.0", optional = true }
+dotenvy = "0.15.0"
+either = { version = "1.15.0" }
+hex = "0.4.3"
+hyper = { version = "1.8.1", optional = true }
+jsonrpsee = { version = "0.26.0", features = ["server", "client", "macros"] }
+lazy_static = "1.5.0"
+nada = "0.2.2"
+revm = { version = "43.0.3", default-features = false, optional = true }
+revm-inspectors = { version = "0.44.3", optional = true }
+revm-bytecode = "43.0.0"
+rlimit = { version = "0.11.0", optional = true }
+rocksdb = { version = "0.25.0", optional = true }
+rs_merkle = { version = "1.4.2", optional = true }
+rust-embed = { version = "8.9.0", optional = true }
+serde = { version = "1.0.228", features = ["derive"] }
+serde_either = "0.2.1"
+serde_json = "1.0.145"
+subtle = { version = "2.6.1", optional = true }
+tokio = { version = "1.48.0", optional = true }
+tower = { version = "0.5.2", optional = true }
+tower-http = { version = "0.7.1", features = [
+    "cors",
+    "trace",
+    "auth",
+], optional = true }
+tracing = "0.1.43"
+tracing-subscriber = { version = "0.3.22", optional = true }
+zstd-safe = "8.2.0"
+sha256 = "1.6.0"
+
+[dev-dependencies]
+alloy-consensus = "2.5.0"
+alloy-network = "2.5.0"
+alloy-rpc-types-eth = "2.5.0"
+alloy-signer = "2.5.0"
+alloy-signer-local = "2.5.0"
+criterion = "0.8.0"
+insta = "1.44.3"
+public-api = "0.52.2"
+rand = "0.10.3"
+rustdoc-json = "0.9.10"
+rustup-toolchain = "0.1.10"
+tempfile = "3.23.0"
+test-utils = { path = "test_utils" }
+
+[[bench]]
+name = "precompiles"
+harness = false
+
+[[bench]]
+name = "btc_precompiles_mainnet"
+harness = false
+
+[[bench]]
+name = "btc_precompiles_signet"
+harness = false
+
+[features]
+default = ["server"]
+server = [
+    "bip322",
+    "bitcoin",
+    "bitcoincore-rpc",
+    "hyper",
+    "revm",
+    "revm-inspectors",
+    "rlimit",
+    "rocksdb",
+    "rs_merkle",
+    "rust-embed",
+    "subtle",
+    "tower",
+    "tower-http",
+    "tokio",
+    "tracing-subscriber",
+]
+
+[[bin]]
+name = "brc20-prog"
+path = "src/bin/main.rs"
+required-features = ["server"]
+
+[package.metadata.docs.rs]
+all-features = true
+rustdoc-args = ["--cfg", "docsrs"]
+
+[profile.release]
+panic = 'abort'

@@ -1,0 +1,5 @@
+# Preserve upstream bytes and formatting across Windows/Linux checkouts.
+/vendor/** -text -whitespace
+/docs/licenses/** -text -whitespace
+/bin/package text eol=lf
+/Dockerfile text eol=lf
