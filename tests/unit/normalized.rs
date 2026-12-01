@@ -116,23 +116,6 @@ fn normalization_preserves_all_protocols_apis_roots_and_rollback_across_chains()
             root
         );
         assert_eq!(api_records(&normalized, &registry), api);
-        assert_eq!(
-            raw.page(
-                format!("plugin/{}/history/", chain.token_profile().0).as_bytes(),
-                None,
-                1
-            )
-            .unwrap()
-            .data,
-            normalized
-                .page(
-                    format!("plugin/{}/history/", chain.token_profile().0).as_bytes(),
-                    None,
-                    1
-                )
-                .unwrap()
-                .data
-        );
         assert_eq!(normalized.status().unwrap().database_rows.owners, 1);
         let second_path = directory.path().join("normalized-again.redb");
         migrate(&normalized, &second_path, 16).unwrap();

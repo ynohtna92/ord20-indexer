@@ -82,10 +82,6 @@ fn migration_preserves_all_values_roots_queries_and_retained_rollback_for_each_c
                 .unwrap()
                 .data
         );
-        assert_eq!(
-            source.page(b"plugin/test/token/", None, 1).unwrap().data,
-            packed.page(b"plugin/test/token/", None, 1).unwrap().data
-        );
         assert_eq!(packed.snapshot_hash().unwrap(), snapshots[3]);
         assert_eq!(
             packed

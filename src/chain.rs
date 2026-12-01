@@ -18,10 +18,6 @@ pub struct DecodedBlock {
     pub omitted_bytes: usize,
 }
 
-pub fn decode_block(bytes: &[u8], expected_hash: &str) -> Result<DecodedBlock> {
-    decode_block_for_chain(bytes, expected_hash, Chain::Litecoin)
-}
-
 pub fn decode_block_for_chain(
     bytes: &[u8],
     expected_hash: &str,
@@ -107,11 +103,6 @@ pub fn decode_block_for_chain(
         block,
         omitted_bytes: omitted_bytes + bytes.len() - consumed,
     })
-}
-
-#[cfg(test)]
-fn decode_transaction(reader: &mut Cursor<&[u8]>) -> Result<(Transaction, bool)> {
-    decode_transaction_for_chain(reader, Chain::Litecoin)
 }
 
 pub(crate) fn decode_transaction_for_chain(
@@ -343,7 +334,9 @@ mod tests {
         native.extend_from_slice(&raw[4..raw.len() - 4]);
         native.push(0);
         native.extend_from_slice(&raw[raw.len() - 4..]);
-        let (decoded, hogex) = decode_transaction(&mut Cursor::new(native.as_slice())).unwrap();
+        let (decoded, hogex) =
+            decode_transaction_for_chain(&mut Cursor::new(native.as_slice()), Chain::Litecoin)
+                .unwrap();
         assert!(hogex);
         assert_eq!(decoded, tx);
         assert_eq!(decoded.compute_txid(), tx.compute_txid());

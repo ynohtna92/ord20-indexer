@@ -29,7 +29,13 @@ fn default_configuration_selects_bitcoin_rpc_replay_floor_and_plugins() {
     assert_eq!(args.chain, Chain::Bitcoin);
     assert_eq!(args.network, Network::Mainnet);
     assert_eq!(args.rpc_url(), "http://127.0.0.1:8332");
-    let registry = Registry::new(&args.plugins).unwrap();
+    let registry = Registry::with_profile(
+        args.chain,
+        args.network,
+        &args.plugins,
+        args.protocol_profile,
+    )
+    .unwrap();
     assert_eq!(registry.chain(), Chain::Bitcoin);
     assert_eq!(
         registry

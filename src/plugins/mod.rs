@@ -166,9 +166,6 @@ impl Registry {
         }
         Ok(())
     }
-    pub fn new(ids: &[String]) -> Result<Self> {
-        Self::for_chain(Chain::default(), ids)
-    }
     pub fn for_chain(chain: Chain, ids: &[String]) -> Result<Self> {
         Self::with_profile(
             chain,

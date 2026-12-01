@@ -184,36 +184,6 @@ fn full_undo_history_and_restart_restore_exact_state() {
 }
 
 #[test]
-fn cursor_is_bound_to_a_consistent_tip() {
-    let directory = tempfile::tempdir().unwrap();
-    let store = store(&directory, Network::Mainnet);
-    let genesis = reference(0, "", 0);
-    let hash = genesis.hash.clone();
-    store
-        .commit(genesis, |state| {
-            for i in 0..3 {
-                state.put_bytes(format!("plugin/ltc20/token/{i}").as_bytes(), b"{}")?;
-            }
-            Ok(BlockStats::default())
-        })
-        .unwrap();
-    let page = store.page(b"plugin/ltc20/token/", None, 2).unwrap();
-    assert_eq!(page.data.as_array().unwrap().len(), 2);
-    let cursor = page.next_cursor.unwrap();
-    assert!(store
-        .page(b"plugin/ltc_names/name/", Some(&cursor), 2)
-        .is_err());
-    store
-        .commit(reference(1, &hash, 0), |_| Ok(BlockStats::default()))
-        .unwrap();
-    assert!(store
-        .page(b"plugin/ltc20/token/", Some(&cursor), 2)
-        .unwrap_err()
-        .to_string()
-        .contains("cursor expired"));
-}
-
-#[test]
 fn version_010_manifest_migrates_in_place_and_missing_anchor_is_reconstructed() {
     use ord_metaprotocols::{config::Chain, plugins::PluginInfo, types::Anchor};
     use redb::{Database, TableDefinition};

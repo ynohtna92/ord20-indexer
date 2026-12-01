@@ -207,9 +207,6 @@ pub fn script(value: &str) -> Result<String> {
     Ok(hex::encode(hex::decode(value)?))
 }
 
-pub fn engine(view: &dyn HashView, context: &HashContext, anchor: Value) -> Result<StateDigest> {
-    engine_for_profile(view, context, anchor, false)
-}
 pub(crate) fn engine_for_profile(
     view: &dyn HashView,
     context: &HashContext,

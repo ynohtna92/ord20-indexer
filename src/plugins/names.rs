@@ -261,16 +261,9 @@ impl NameProtocol {
             standard: false,
         })
     }
-    pub fn suffix(&self) -> &str {
-        &self.suffix
-    }
     fn registration(&self, event: &InscriptionEvent, height: u32) -> Option<(String, Option<u32>)> {
         self.rule.registration(event, height, &self.suffix)
     }
-}
-
-pub fn normalize(name: &str) -> Option<String> {
-    normalize_suffix(name, ".ltc")
 }
 
 pub fn normalize_suffix(name: &str, suffix: &str) -> Option<String> {
@@ -483,10 +476,16 @@ mod tests {
     use super::*;
     #[test]
     fn namespace_normalization() {
-        assert_eq!(normalize("Alice.LTC").as_deref(), Some("alice.ltc"));
-        assert_eq!(normalize("名.ltc").as_deref(), Some("名.ltc"));
+        assert_eq!(
+            normalize_suffix("Alice.LTC", ".ltc").as_deref(),
+            Some("alice.ltc")
+        );
+        assert_eq!(
+            normalize_suffix("名.ltc", ".ltc").as_deref(),
+            Some("名.ltc")
+        );
         for invalid in [".ltc", "alice.btc", "a.b.ltc", "alice.ltc\n", "a b.ltc"] {
-            assert!(normalize(invalid).is_none(), "{invalid}");
+            assert!(normalize_suffix(invalid, ".ltc").is_none(), "{invalid}");
         }
     }
 }

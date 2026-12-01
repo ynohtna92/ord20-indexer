@@ -137,12 +137,6 @@ pub struct Snapshot {
     pub next_cursor: Option<String>,
 }
 
-#[derive(Serialize, Deserialize)]
-struct Cursor {
-    tip: String,
-    key: Vec<u8>,
-}
-
 pub struct Store {
     pub(crate) db: Database,
     path: PathBuf,
@@ -1096,86 +1090,6 @@ impl Store {
             indexed_tip,
             data,
             next_cursor: None,
-        })
-    }
-
-    pub fn page(&self, prefix: &[u8], cursor: Option<&str>, limit: usize) -> Result<Snapshot> {
-        ensure!(
-            (1..=200).contains(&limit),
-            "limit must be between 1 and 200"
-        );
-        let transaction = self.db.begin_read()?;
-        let blocks = transaction.open_table(BLOCKS)?;
-        let indexed_tip = blocks
-            .last()?
-            .map(|(_, value)| {
-                bincode::deserialize::<StoredBlock>(value.value()).map(|stored| stored.block)
-            })
-            .transpose()?;
-        let tip_hash = indexed_tip
-            .as_ref()
-            .map(|tip| tip.hash.as_str())
-            .unwrap_or("");
-        let cursor = cursor
-            .map(|encoded| -> Result<Cursor> {
-                ensure!(encoded.len() <= 32768, "cursor too long");
-                Ok(serde_json::from_slice(
-                    &hex::decode(encoded).context("invalid cursor")?,
-                )?)
-            })
-            .transpose()?;
-        if let Some(cursor) = &cursor {
-            ensure!(
-                cursor.tip == tip_hash,
-                "cursor expired because the indexed tip changed"
-            );
-            ensure!(
-                cursor.key.starts_with(prefix),
-                "cursor belongs to another query"
-            );
-        }
-        let start = cursor
-            .as_ref()
-            .map(|cursor| cursor.key.as_slice())
-            .unwrap_or(prefix);
-        let state = transaction.open_table(STATE)?;
-        let reader = Reader::open(&transaction, self.format, self.manifest.params())?;
-        let mut data = Vec::new();
-        let mut last_key = None;
-        let mut has_more = false;
-        for item in state.range(self.format.key(start).as_ref()..)? {
-            let (key, value) = item?;
-            let key = self.format.logical_key(key.value())?;
-            if !key.starts_with(prefix) {
-                break;
-            }
-            if cursor
-                .as_ref()
-                .is_some_and(|cursor| key.as_ref() <= cursor.key.as_slice())
-            {
-                continue;
-            }
-            if data.len() == limit {
-                has_more = true;
-                break;
-            }
-            data.push(serde_json::from_slice::<serde_json::Value>(
-                &reader.value(&state, &key, value.value())?,
-            )?);
-            last_key = Some(key.to_vec());
-        }
-        let next_cursor = if has_more {
-            Some(hex::encode(serde_json::to_vec(&Cursor {
-                tip: tip_hash.into(),
-                key: last_key.context("missing page key")?,
-            })?))
-        } else {
-            None
-        };
-        Ok(Snapshot {
-            indexed_tip,
-            data: serde_json::Value::Array(data),
-            next_cursor,
         })
     }
 

@@ -31,7 +31,7 @@ impl IntoResponse for ApiError {
 impl From<anyhow::Error> for ApiError {
     fn from(error: anyhow::Error) -> Self {
         let text = format!("{error:#}");
-        let code = if text.starts_with("cursor expired") || text.starts_with("checkpoint changed") {
+        let code = if text.starts_with("checkpoint changed") {
             StatusCode::CONFLICT
         } else if text.starts_with("activity response") {
             StatusCode::PAYLOAD_TOO_LARGE

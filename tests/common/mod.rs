@@ -35,9 +35,10 @@ pub fn manifest(network: Network) -> Manifest {
 }
 pub fn genesis(network: Network) -> Block {
     let bytes = hex::decode(include_str!("../fixtures/genesis.hex").trim()).unwrap();
-    let mut block = chain::decode_block(&bytes, Network::Mainnet.genesis())
-        .unwrap()
-        .block;
+    let mut block =
+        chain::decode_block_for_chain(&bytes, Network::Mainnet.genesis(), Chain::Litecoin)
+            .unwrap()
+            .block;
     match network {
         Network::Mainnet => {}
         Network::Testnet => {
