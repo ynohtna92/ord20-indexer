@@ -37,26 +37,30 @@ Litecoin and Dogecoin use the generic service and their standard chain plugins.
 Each chain needs its own data directory and HTTP port. See [profiles](chain-profiles.md).
 For Bitcoin mainnet's complete native BRC-20, SNS and bitmap rules, add the settings
 from `deploy/bitcoin-native.env.example` to the same `indexer.env` file.
-Generate a private execution password (`openssl rand -hex 32`) and set
-`BRC20_ENGINE_USER` and `BRC20_ENGINE_PASSWORD` there.
+Native execution always opens its existing RocksDB directory in the indexer
+process and uses direct Rust calls; no engine mode or private RPC credentials
+are needed.
 
 Install the Bitcoin service and ordering drop-in:
 
 ```sh
-sudo install -m 0644 deploy/ord-metaprotocols-brc20-execution.service /etc/systemd/system/
 sudo install -d /etc/systemd/system/ord-metaprotocols.service.d
 sudo install -m 0644 deploy/bitcoin-native.conf /etc/systemd/system/ord-metaprotocols.service.d/
 sudo install -d -o ord-metaprotocols -g ord-metaprotocols -m 0700 /var/lib/ord-metaprotocols/brc20-execution
 sudo systemctl daemon-reload
-sudo systemctl enable --now ord-metaprotocols-brc20-execution.service ord-metaprotocols.service
+sudo systemctl enable --now ord-metaprotocols.service
 ```
 
-Both services execute the same binary and read `/etc/ord-metaprotocols/indexer.env`.
-The execution service uses the `brc20-execution` subcommand. Separate processes
-retain independent memory limits and restart behavior. The execution state is
-RocksDB; the index remains redb. They are coordinated through durable commit
-intents and checkpoint/trace verification. Combining their executables does not
-combine their database formats or change the protocol rules.
+The existing index and execution databases are reused without migration or
+historical reindexing. Stop the indexer and any old
+`ord-metaprotocols-brc20-execution.service` before upgrading; disable the old
+execution service. Install the updated `bitcoin-native.conf` above, replacing
+its previous ordering dependency on the execution service. Keep both data
+directories. The combined process needs the previous services' combined memory
+budget; adjust the example limits to the host.
+
+Execution remains RocksDB and the index remains redb. Shared checkpoints and
+execution traces are verified; embedding does not change protocol rules.
 
 | Purpose | Path |
 | --- | --- |
@@ -66,10 +70,10 @@ combine their database formats or change the protocol rules.
 | BRC-20 execution state | `/var/lib/ord-metaprotocols/brc20-execution/` |
 
 Core uses the common `RPC_URL`, `RPC_COOKIE_FILE` or `RPC_USER`/`RPC_PASSWORD`.
-The execution command also accepts the upstream `BITCOIN_RPC_*` and
-`CORE_RPC_COOKIE_FILE` environment names for compatibility. The bundled command pins mainnet chain ID and enables required traces.
-Execution listeners must bind to loopback; the service selects public-method port 18545 and private
-indexer-method port 18546. Neither listener is exposed publicly by this setup.
+Embedded execution also accepts the upstream `BITCOIN_RPC_*` and
+`CORE_RPC_COOKIE_FILE` environment names for compatibility. The runtime pins mainnet chain ID and enables required traces.
+Execution listeners must bind to loopback. Public-method RPC remains on port
+18545. Indexing calls the engine directly without a private RPC listener.
 
 A classic Bitcoin database cannot acquire the native protocol history by
 changing flags. Use a fresh, separate data directory for a native index and
@@ -98,6 +102,31 @@ Core's `dbcache`. Increase it only with enough memory for Core, block decoding,
 API requests and execution. `PREFETCH_BLOCKS` bounds download overlap, while
 `PREVOUT_BATCH_SIZE` and `PREVOUT_CONCURRENCY` bound historical input requests.
 State updates remain ordered and atomic.
+
+### Catch-up
+
+`CATCHUP_COMMIT_BLOCKS=10` defers disk durability between catch-up boundaries;
+each block is still an atomic transaction with its own events, hashes and undo.
+The last ten blocks before the source tip or `--stop-height` commit individually.
+Normal shutdown and successful synchronization flush a partial batch. Set this
+option to `1` for per-block durability throughout.
+
+For native BRC-20, a durable batch record coordinates the two databases. Startup
+reconciles an interrupted batch by undoing only its recorded tail and replaying
+from the shared checkpoint, normally at most nine blocks. Existing one-block
+recovery intents remain supported. Undo retention must cover the commit interval.
+After a native execution error, restart the indexer before resuming; do not
+continue a potentially interrupted engine operation.
+
+State writes are buffered and repeated writes to the same key coalesce, with a
+16 MiB buffer limit and partial flushes for large blocks. All unique history
+records and original per-block undo values are retained.
+
+`PROTOCOL_CACHE_MIB=256` bounds the separate cache of normalization-decoded token
+records, balances and inscription event lookups. It spans at most 1000 blocks,
+updates on writes/deletes, and invalidates on failed transactions or rollback.
+Set it to `0` to disable. This is separate from `DATABASE_CACHE_MIB` (redb pages)
+and the OS file cache; it does not retain 1000 full Bitcoin blocks.
 
 | Observation | Investigate |
 | --- | --- |

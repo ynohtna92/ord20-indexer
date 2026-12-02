@@ -284,6 +284,146 @@ fn engine_commit_failures_leave_native_tip_unchanged_and_reconcile_durable_engin
 }
 
 #[test]
+fn ten_block_catchup_matches_per_block_hashes_and_flushes_partial_batches() {
+    let mut single = Harness::new(ACTIVATION + 1);
+    let mut batched = Harness::new(ACTIVATION + 1);
+    batched.store.configure_catchup(10, 16).unwrap();
+    batched.store.set_catchup(true);
+    for i in 0..25 {
+        let mut events = Vec::new();
+        if i == 0 {
+            events.push(program(
+                200,
+                r#"{"p":"brc-20","op":"deploy","tick":"test","max":"1000"}"#,
+            ));
+        }
+        events.push(program(
+            i + 1,
+            r#"{"p":"brc-20","op":"mint","tick":"test","amt":"1"}"#,
+        ));
+        single.commit(&events).unwrap();
+        batched.commit(&events).unwrap();
+        assert_eq!(
+            single.store.snapshot_hash().unwrap(),
+            batched.store.snapshot_hash().unwrap()
+        );
+    }
+    assert_eq!(batched.calls("brc20_commitToDatabase").len(), 2);
+    batched
+        .registry
+        .plugin("brc20")
+        .unwrap()
+        .engine()
+        .unwrap()
+        .flush(&batched.store)
+        .unwrap();
+    assert_eq!(batched.calls("brc20_commitToDatabase").len(), 3);
+    assert_eq!(batched.rpc.0.lock().unwrap().durable, ACTIVATION + 25);
+    batched.store.set_catchup(false);
+    single.commit(&[]).unwrap();
+    batched.commit(&[]).unwrap();
+    assert_eq!(
+        single.store.snapshot_hash().unwrap(),
+        batched.store.snapshot_hash().unwrap()
+    );
+}
+
+#[test]
+fn interrupted_catchup_replays_only_the_recorded_tail() {
+    for count in 1..10 {
+        let mut h = Harness::new(ACTIVATION + 1);
+        let original = h.store.snapshot_hash().unwrap();
+        h.store.configure_catchup(10, 16).unwrap();
+        h.store.set_catchup(true);
+        for _ in 0..count {
+            h.commit(&[]).unwrap();
+        }
+        let expected = h.store.snapshot_hash().unwrap();
+        // Startup reconciliation discards precisely the execution state that
+        // was not made durable, then restores the shared checkpoint.
+        h.registry
+            .plugin("brc20")
+            .unwrap()
+            .engine()
+            .unwrap()
+            .reconcile(&h.store)
+            .unwrap();
+        assert_eq!(h.store.snapshot_hash().unwrap(), original);
+        h.next = ACTIVATION + 1;
+        for _ in 0..count {
+            h.commit(&[]).unwrap();
+        }
+        assert_eq!(h.store.snapshot_hash().unwrap(), expected);
+    }
+}
+
+#[test]
+fn interrupted_batch_boundary_handles_both_sides_of_engine_durability() {
+    for durable in [false, true] {
+        let mut h = Harness::new(ACTIVATION + 1);
+        h.store.configure_catchup(10, 16).unwrap();
+        h.store.set_catchup(true);
+        for _ in 0..9 {
+            h.commit(&[]).unwrap();
+        }
+        let previous = h.store.tip().unwrap().unwrap();
+        {
+            let mut s = h.rpc.0.lock().unwrap();
+            s.fail_commit = !durable;
+            s.fail_after_commit = durable;
+        }
+        assert!(h.commit(&[]).is_err());
+        {
+            let mut s = h.rpc.0.lock().unwrap();
+            s.fail_commit = false;
+            s.fail_after_commit = false;
+        }
+        let restarted = Engine::new(h.rpc.clone());
+        restarted.reconcile(&h.store).unwrap();
+        let tip = h.store.tip().unwrap().unwrap();
+        assert_eq!(
+            tip.height,
+            if durable { previous.height } else { ACTIVATION }
+        );
+        assert_eq!(h.rpc.0.lock().unwrap().durable, tip.height);
+    }
+}
+
+#[test]
+fn reorg_flushes_a_complete_partial_batch_before_undo() {
+    let mut h = Harness::new(ACTIVATION + 1);
+    h.store.configure_catchup(10, 16).unwrap();
+    h.store.set_catchup(true);
+    for _ in 0..7 {
+        h.commit(&[]).unwrap();
+    }
+    h.registry.rollback_tip(&h.store).unwrap();
+    assert_eq!(h.store.tip().unwrap().unwrap().height, ACTIVATION + 6);
+    assert_eq!(h.rpc.0.lock().unwrap().durable, ACTIVATION + 6);
+}
+
+#[test]
+fn batch_recovery_checks_hashes_before_rewinding_native_state() {
+    let mut h = Harness::new(ACTIVATION + 1);
+    h.store.configure_catchup(10, 16).unwrap();
+    h.store.set_catchup(true);
+    for _ in 0..3 {
+        h.commit(&[]).unwrap();
+    }
+    let before = h.store.snapshot_hash().unwrap();
+    let tip = h.store.tip().unwrap();
+    h.rpc
+        .0
+        .lock()
+        .unwrap()
+        .hashes
+        .insert(ACTIVATION, "ff".repeat(32));
+    assert!(Engine::new(h.rpc.clone()).reconcile(&h.store).is_err());
+    assert_eq!(h.store.tip().unwrap(), tip);
+    assert_eq!(h.store.snapshot_hash().unwrap(), before);
+}
+
+#[test]
 fn reorg_106_blocks_keeps_engine_and_native_state_in_step_and_rejects_expired_undo() {
     let mut h = Harness::new(ACTIVATION);
     for _ in 0..110 {

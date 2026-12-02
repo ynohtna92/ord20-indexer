@@ -24,14 +24,13 @@ logical hashes and stored state for all three chains.
 CLI default coverage verifies Bitcoin's RPC port, replay floor and plugin set;
 Litecoin-specific fixtures select their chain explicitly.
 
-The bundled-engine integration test can also use an existing release executable
-when execution code and vendored dependencies have not changed. Set
-`BRC20_EXECUTION_TEST_BINARY` to that executable and run
-`cargo test --locked --no-default-features --test brc20_programmable pinned_engine_executes_native_six_byte_deposit_withdrawal_and_reorg -- --ignored`.
-The REST adapter is compiled from the current checkout; the supplied executable
-only hosts the execution service. The test uses synthetic local Core RPC and
-temporary databases. With no override, the full Linux suite tests the execution
-binary built from the same checkout.
+The embedded-engine integration test uses the pinned library from this checkout,
+synthetic local Core RPC and temporary databases. Run it on Linux with default
+features:
+
+```sh
+cargo test --locked --test brc20_programmable live::pinned_engine_executes_native_six_byte_deposit_withdrawal_and_reorg -- --exact --nocapture
+```
 
 ```sh
 cargo fmt --package ord-metaprotocols -- --check
@@ -133,12 +132,14 @@ lockfile and per-file checksums are retained. Its ignored release-profile stanza
 is removed from the dependency manifest; the root owns compilation profiles. `tools/verify-vendor.py` verifies
 that tree. Cargo uses the root lockfile for the combined application.
 
-`cargo build --no-default-features` omits the execution server for lightweight
+`cargo build --no-default-features` omits native BRC-20 execution for lightweight
 Core-based indexing. macOS/Windows builds do not include the Linux execution
 component. Format the application package rather than rewriting the frozen
 upstream dependency. The Docker `validation` target runs the full default suite.
-The real execution test starts this binary's subcommand against synthetic local
-Core RPC and verifies execution, authentication and reorg behavior.
+The real execution test opens the embedded engine against synthetic local Core
+RPC and verifies contract calls, deposits, withdrawals, recovery, reorgs and REST
+responses. The SDK's standalone server remains upstream vendored source only;
+the indexer does not expose a separate execution command or HTTP transport.
 
 Retired merge/cutover/isolated repair interfaces are absent. A private test-only
 storage-copy fixture supports format-equivalence tests; it is not compiled into

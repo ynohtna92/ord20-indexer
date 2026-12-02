@@ -7,6 +7,149 @@ use ord_metaprotocols::{
 };
 
 #[test]
+fn token_cache_spans_blocks_expires_and_discards_aborted_values() {
+    let dir = tempfile::tempdir().unwrap();
+    let store = Store::open_packed(
+        &dir.path().join("cache.redb"),
+        manifest(Network::Mainnet),
+        Some(106),
+        16,
+    )
+    .unwrap();
+    store.configure_catchup(10, 1).unwrap();
+    store.set_catchup(true);
+    let key = b"plugin/ltc20/balance/test/script";
+    let mut previous = String::new();
+    for height in 0..1001 {
+        let block = reference(height, &previous, 0);
+        previous = block.hash.clone();
+        store
+            .commit(block, |state| {
+                if height == 0 {
+                    state.put_bytes(key, b"7")?;
+                }
+                let before = state.protocol_cache_stats();
+                assert_eq!(state.bytes(key)?.unwrap(), b"7");
+                let after = state.protocol_cache_stats();
+                if height == 1000 {
+                    assert_eq!(after.1, before.1 + 1);
+                } else {
+                    assert_eq!(after.0, before.0 + 1);
+                }
+                Ok(BlockStats::default())
+            })
+            .unwrap();
+    }
+    let next = reference(1001, &previous, 0);
+    assert!(store
+        .commit(next.clone(), |state| {
+            state.put_bytes(key, b"9")?;
+            anyhow::bail!("abort cached write")
+        })
+        .is_err());
+    store
+        .commit(next, |state| {
+            assert_eq!(state.bytes(key)?.unwrap(), b"7");
+            state.put_bytes(key, b"8")?;
+            Ok(BlockStats::default())
+        })
+        .unwrap();
+    store.rollback_tip().unwrap();
+    store
+        .commit(reference(1001, &previous, 1), |state| {
+            assert_eq!(state.bytes(key)?.unwrap(), b"7");
+            Ok(BlockStats::default())
+        })
+        .unwrap();
+    store.flush().unwrap();
+}
+
+#[test]
+fn write_buffer_preserves_prefix_reads_deletes_and_undo() {
+    let dir = tempfile::tempdir().unwrap();
+    let store = Store::open_packed(
+        &dir.path().join("buffer.redb"),
+        manifest(Network::Mainnet),
+        Some(106),
+        16,
+    )
+    .unwrap();
+    let genesis = reference(0, "", 0);
+    store
+        .commit(genesis.clone(), |state| {
+            state.put_bytes(b"buffer/a", b"old")?;
+            state.put_bytes(b"buffer/c", b"remove")?;
+            Ok(BlockStats::default())
+        })
+        .unwrap();
+    let original = store.snapshot_hash().unwrap();
+    store
+        .commit(reference(1, &genesis.hash, 0), |state| {
+            state.put_bytes(b"buffer/a", b"first")?;
+            state.put_bytes(b"buffer/a", b"last")?;
+            state.put_bytes(b"buffer/b", b"new")?;
+            state.remove(b"buffer/c")?;
+            assert_eq!(
+                state.logical_keys(b"buffer/")?,
+                vec![b"buffer/a".to_vec(), b"buffer/b".to_vec()]
+            );
+            assert_eq!(state.bytes(b"buffer/a")?.unwrap(), b"last");
+            assert!(state.bytes(b"buffer/c")?.is_none());
+            Ok(BlockStats::default())
+        })
+        .unwrap();
+    store.rollback_tip().unwrap();
+    assert_eq!(store.snapshot_hash().unwrap(), original);
+}
+
+#[test]
+fn catchup_crash_child() {
+    let Some(path) = std::env::var_os("ORD_TEST_BATCH_CRASH_DATABASE") else {
+        return;
+    };
+    let store = Store::open_packed(
+        std::path::Path::new(&path),
+        manifest(Network::Mainnet),
+        Some(106),
+        16,
+    )
+    .unwrap();
+    store.configure_catchup(10, 1).unwrap();
+    store.set_catchup(true);
+    let mut previous = String::new();
+    for height in 0..10 {
+        let block = reference(height, &previous, 0);
+        previous = block.hash.clone();
+        store
+            .commit(block, |state| {
+                state.put(b"batch-height", &height)?;
+                Ok(BlockStats::default())
+            })
+            .unwrap();
+    }
+    // Skip all destructors, including redb's shutdown flush.
+    std::process::exit(0);
+}
+
+#[test]
+fn process_crash_keeps_the_last_durable_catchup_boundary() {
+    let dir = tempfile::tempdir().unwrap();
+    let path = dir.path().join("crash-batch.redb");
+    assert!(std::process::Command::new(std::env::current_exe().unwrap())
+        .args(["--exact", "catchup_crash_child", "--nocapture"])
+        .env("ORD_TEST_BATCH_CRASH_DATABASE", &path)
+        .status()
+        .unwrap()
+        .success());
+    let store = Store::open_packed(&path, manifest(Network::Mainnet), Some(106), 16).unwrap();
+    assert_eq!(store.tip().unwrap().unwrap().height, 0);
+    assert_eq!(
+        store.read_bytes_many(&[b"batch-height".to_vec()]).unwrap()[0].as_deref(),
+        Some(0u32.to_le_bytes().as_slice())
+    );
+}
+
+#[test]
 fn status_counts_committed_records_through_failure_retention_and_rollback() {
     let directory = tempfile::tempdir().unwrap();
     let path = directory.path().join("counts.redb");

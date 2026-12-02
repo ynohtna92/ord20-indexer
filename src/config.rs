@@ -260,7 +260,7 @@ pub enum PrevoutMode {
     Block,
 }
 
-#[derive(Parser, Debug)]
+#[derive(Parser, Debug, Clone)]
 #[command(version, about)]
 pub struct Args {
     #[arg(long, env = "RPC_URL", global = true)]
@@ -328,17 +328,6 @@ pub struct Args {
         global = true
     )]
     pub opi_report_url: String,
-    #[arg(long, env = "BRC20_ENGINE_URL", global = true)]
-    pub brc20_engine_url: Option<String>,
-    #[arg(long, env = "BRC20_ENGINE_USER", global = true)]
-    pub brc20_engine_user: Option<String>,
-    #[arg(
-        long,
-        env = "BRC20_ENGINE_PASSWORD",
-        hide_env_values = true,
-        global = true
-    )]
-    pub brc20_engine_password: Option<String>,
     /// Finish at an inclusive canonical checkpoint, leaving a resumable index.
     #[arg(long, global = true)]
     pub stop_height: Option<u32>,
@@ -351,6 +340,12 @@ pub struct Args {
     /// Embedded database cache in MiB; runtime tuning does not change index identity.
     #[arg(long, env = "DATABASE_CACHE_MIB", default_value_t = 128, value_parser = clap::value_parser!(u32).range(16..=65536), global = true)]
     pub database_cache_mib: u32,
+    /// Normalization-decoded token cache, retained for at most 1000 blocks.
+    #[arg(long, env = "PROTOCOL_CACHE_MIB", default_value_t = 256, value_parser = clap::value_parser!(u32).range(0..=4096), global = true)]
+    pub protocol_cache_mib: u32,
+    /// Durable catch-up interval; live indexing always commits every block.
+    #[arg(long, env = "CATCHUP_COMMIT_BLOCKS", default_value_t = 10, value_parser = clap::value_parser!(u32).range(1..=10), global = true)]
+    pub catchup_commit_blocks: u32,
     /// Maximum block download/decode window, including the block being committed.
     #[arg(long, env = "PREFETCH_BLOCKS", default_value_t = 4, value_parser = clap::value_parser!(u8).range(1..=16), global = true)]
     pub prefetch: u8,
@@ -380,10 +375,8 @@ pub struct Args {
     pub command: Option<Command>,
 }
 
-#[derive(Subcommand, Debug)]
+#[derive(Subcommand, Debug, Clone)]
 pub enum Command {
-    /// Serve the bundled BRC-20 execution component without opening the index.
-    Brc20Execution,
     /// Rebuild only execution state from this application's stopped, repaired native index.
     RebuildBrc20Engine,
     /// Hash a consistent logical ledger snapshot; local database must be stopped.
@@ -474,23 +467,12 @@ impl Args {
             {
                 bail!("native indexing requires Bitcoin mainnet, --protocol-profile standard and all three native plugins");
             }
-            if self.brc20_engine_url.is_none() {
-                bail!("native indexing requires --brc20-engine-url");
-            }
-            if self.brc20_engine_user.is_none() || self.brc20_engine_password.is_none() {
-                bail!("native indexing requires BRC20_ENGINE_USER and BRC20_ENGINE_PASSWORD for the private engine methods");
-            }
             if self.undo_retention_blocks() >= crate::plugins::brc20::execution::HISTORY {
                 bail!("native undo must be smaller than the engine's 128-block history");
             }
-        } else if self.brc20_engine_url.is_some()
-            || self.brc20_engine_user.is_some()
-            || self.brc20_engine_password.is_some()
-        {
-            bail!("engine options require --bitcoin-native");
-        }
-        if self.brc20_engine_user.is_some() != self.brc20_engine_password.is_some() {
-            bail!("engine user and password must be supplied together");
+            if self.undo_retention_blocks() < self.catchup_commit_blocks {
+                bail!("native undo must cover the catch-up commit interval");
+            }
         }
         if self.prevout_mode == PrevoutMode::Block && self.chain != Chain::Bitcoin {
             bail!("PREVOUT_MODE=block requires Bitcoin; use auto or transactions for Litecoin/Dogecoin");

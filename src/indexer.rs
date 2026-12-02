@@ -824,6 +824,21 @@ impl Indexer {
     }
 
     pub async fn synchronize(&self, shutdown: &watch::Receiver<bool>) -> Result<()> {
+        let result = self.synchronize_inner(shutdown).await;
+        if result.is_ok() {
+            let registry = self.registry.clone();
+            let store = self.store.clone();
+            tokio::task::spawn_blocking(move || {
+                for engine in registry.iter().filter_map(|p| p.engine()) {
+                    engine.flush(&store)?;
+                }
+                store.flush()
+            })
+            .await??;
+        }
+        result
+    }
+    async fn synchronize_inner(&self, shutdown: &watch::Receiver<bool>) -> Result<()> {
         let info = self.core.info().await?;
         self.update(|status| {
             status.source_online = true;
@@ -907,6 +922,9 @@ impl Indexer {
                 }
                 let started = Instant::now();
                 let height = block.height;
+                // Keep the last ten blocks durable individually, including an
+                // explicit stop-height. This also flushes a partial engine batch.
+                self.store.set_catchup(end.saturating_sub(height) >= 10);
                 let (stats, profile) = index_block_profiled(
                     &self.core,
                     self.store.clone(),
@@ -1134,7 +1152,7 @@ impl Indexer {
                         status.last_error = Some(message.clone());
                     });
                     if self.registry.iter().any(|p| p.engine().is_some()) {
-                        return Err(error.context("native repair halted; restart the local execution engine before resuming, so any in-flight RPC is quiesced and its recovery intent can be reconciled"));
+                        return Err(error.context("native indexing halted; restart the indexer to reopen execution state and reconcile its recovery checkpoint before resuming"));
                     }
                     if once {
                         return Err(error);

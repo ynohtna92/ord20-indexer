@@ -11,18 +11,12 @@ fn native() -> Args {
         "mainnet",
         "--protocol-profile",
         "standard",
-        "--brc20-engine-url",
-        "http://127.0.0.1:18546",
-        "--brc20-engine-user",
-        "test",
-        "--brc20-engine-password",
-        "test-only",
     ])
     .unwrap()
 }
 
 #[test]
-fn native_production_requires_complete_profile_and_private_engine() {
+fn native_production_requires_complete_profile() {
     let args = native();
     assert!(args.native_index());
     assert!(args.validate().is_ok());
@@ -31,12 +25,6 @@ fn native_production_requires_complete_profile_and_private_engine() {
         args.plugins = plugins;
         assert!(args.validate().is_err());
     }
-    let mut args = native();
-    args.brc20_engine_password = None;
-    assert!(args.validate().is_err());
-    let mut args = native();
-    args.brc20_engine_url = None;
-    assert!(args.validate().is_err());
     let mut args = native();
     args.chain = ord_metaprotocols::config::Chain::Litecoin;
     assert!(args.validate().is_err());
@@ -54,4 +42,24 @@ fn retired_repair_and_cutover_options_are_not_part_of_the_runtime_cli() {
         );
     }
     assert!(Args::try_parse_from(["test", "merge-bitmaps"]).is_err());
+}
+
+#[test]
+fn embedded_execution_needs_no_private_http_credentials_and_batching_needs_undo() {
+    let mut args = native();
+    assert!(args.validate().is_ok());
+    args.undo_retention_blocks = Some(9);
+    assert!(args.validate().is_err());
+}
+
+#[test]
+fn external_engine_options_are_removed() {
+    for flag in [
+        "--brc20-engine-url",
+        "--brc20-engine-user",
+        "--brc20-engine-password",
+    ] {
+        assert!(Args::try_parse_from(["test", flag, "unused"]).is_err());
+    }
+    assert!(Args::try_parse_from(["test", "--brc20-engine-embedded"]).is_err());
 }

@@ -2,19 +2,7 @@ use clap::Parser;
 use ord_metaprotocols::config::{Args, Chain};
 
 fn native() -> Args {
-    Args::try_parse_from([
-        "test",
-        "--bitcoin-native",
-        "--protocol-profile",
-        "standard",
-        "--brc20-engine-url",
-        "http://127.0.0.1:18546",
-        "--brc20-engine-user",
-        "test",
-        "--brc20-engine-password",
-        "test-only",
-    ])
-    .unwrap()
+    Args::try_parse_from(["test", "--bitcoin-native", "--protocol-profile", "standard"]).unwrap()
 }
 
 #[test]

@@ -1,20 +1,11 @@
-//! Explicit opt-in test against the real pinned engine, with synthetic local Core RPC.
+//! Real embedded engine with synthetic local Core RPC.
 use super::*;
-use ord_metaprotocols::plugins::brc20::execution::HttpRpc;
 use std::{
     io::{BufRead, BufReader, Read, Write},
     net::{TcpListener, TcpStream},
-    process::{Child, Command, Stdio},
     time::{Duration, Instant},
 };
 
-struct Process(Child);
-impl Drop for Process {
-    fn drop(&mut self) {
-        let _ = self.0.kill();
-        let _ = self.0.wait();
-    }
-}
 fn bitcoin_stub() -> u16 {
     let listener = TcpListener::bind("127.0.0.1:0").unwrap();
     let port = listener.local_addr().unwrap().port();
@@ -65,56 +56,23 @@ fn serve_bitcoin(mut stream: TcpStream) -> std::io::Result<()> {
     ignore = "requires bundled Linux BRC-20 execution"
 )]
 fn pinned_engine_executes_native_six_byte_deposit_withdrawal_and_reorg() {
-    let binary = std::env::var_os("BRC20_EXECUTION_TEST_BINARY")
-        .unwrap_or_else(|| env!("CARGO_BIN_EXE_ord-metaprotocols").into());
+    use clap::Parser;
     let dir = tempfile::tempdir().unwrap();
-    let port = {
-        let listener = TcpListener::bind("127.0.0.1:0").unwrap();
-        listener.local_addr().unwrap().port()
-    };
     let core = bitcoin_stub();
-    let logfile = std::fs::File::create(dir.path().join("engine.log")).unwrap();
-    let engine_dir = dir.path().join("execution");
-    std::fs::create_dir(&engine_dir).unwrap();
-    let mut command = Command::new(binary);
-    command.arg("brc20-execution");
-    command
-        .env_clear()
-        .env("PATH", "/usr/bin:/bin")
-        .env("BRC20_PROG_DB_PATH", &engine_dir)
-        .env("BRC20_PROG_RPC_SERVER_URL", format!("127.0.0.1:{port}"))
-        .env("BRC20_PROG_RPC_SERVER_ENABLE_AUTH", "true")
-        .env("BRC20_ENGINE_USER", "repair-test")
-        .env(
-            "BRC20_ENGINE_PASSWORD",
-            "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef",
-        )
-        .env("RPC_URL", format!("http://127.0.0.1:{core}"))
-        .env("RPC_USER", "test")
-        .env("RPC_PASSWORD", "test")
-        .stdout(Stdio::from(logfile.try_clone().unwrap()))
-        .stderr(Stdio::from(logfile));
-    let mut process = Process(command.spawn().unwrap());
-    let rpc = Arc::new(
-        HttpRpc::new(
-            &format!("http://127.0.0.1:{port}"),
-            Some((
-                "repair-test".into(),
-                "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef".into(),
-            )),
-        )
-        .unwrap(),
-    );
-    let deadline = Instant::now() + Duration::from_secs(30);
-    while rpc.call("brc20_version", json!([])).is_err() {
-        if process.0.try_wait().unwrap().is_some() || Instant::now() >= deadline {
-            panic!(
-                "engine startup failed: {}",
-                std::fs::read_to_string(dir.path().join("engine.log")).unwrap()
-            );
-        }
-        std::thread::sleep(Duration::from_millis(50));
-    }
+    let execution_runtime = tokio::runtime::Builder::new_multi_thread()
+        .worker_threads(2)
+        .enable_all()
+        .build()
+        .unwrap();
+    let mut args = ord_metaprotocols::config::Args::try_parse_from(["test"]).unwrap();
+    args.data_dir = dir.path().to_path_buf();
+    args.rpc_url = Some(format!("http://127.0.0.1:{core}"));
+    args.rpc_user = Some("test".into());
+    args.rpc_password = Some("test".into());
+    let rpc = {
+        let _guard = execution_runtime.enter();
+        ord_metaprotocols::plugins::brc20::runtime::open(&args).unwrap()
+    };
     assert_eq!(
         rpc.call("eth_chainId", json!([])).unwrap(),
         json!("0x4252433230")
@@ -292,14 +250,7 @@ fn pinned_engine_executes_native_six_byte_deposit_withdrawal_and_reorg() {
             bail!("injected failure after the real engine commit")
         })
         .is_err());
-    process.0.kill().unwrap();
-    process.0.wait().unwrap();
-    process = Process(command.spawn().unwrap());
-    let deadline = Instant::now() + Duration::from_secs(30);
-    while rpc.call("brc20_version", json!([])).is_err() {
-        assert!(process.0.try_wait().unwrap().is_none() && Instant::now() < deadline);
-        std::thread::sleep(Duration::from_millis(50));
-    }
+    rpc.call("brc20_clearCaches", json!([])).unwrap();
     registry.reconcile_engines(&store).unwrap();
     assert_eq!(store.tip().unwrap().unwrap(), committed);
     assert_eq!(
@@ -311,9 +262,30 @@ fn pinned_engine_executes_native_six_byte_deposit_withdrawal_and_reorg() {
             .unwrap(),
         json!(format!("0x{:x}", 15u128 * 10u128.pow(18)))
     );
+    store.configure_catchup(10, 256).unwrap();
+    store.set_catchup(true);
+    let started = Instant::now();
     for height in ACTIVATION + 4..=ACTIVATION + 113 {
-        apply(height, vec![]);
+        let note = program(
+            (height - ACTIVATION + 97) as u8,
+            &json!({"p":"brc20-prog","op":"call","c":raw_address,"d":"0x"}).to_string(),
+        );
+        apply(height, vec![note.clone(), spend(&note, module())]);
     }
+    registry
+        .plugin("brc20")
+        .unwrap()
+        .engine()
+        .unwrap()
+        .flush(&store)
+        .unwrap();
+    store.flush().unwrap();
+    let elapsed = started.elapsed().as_secs_f64();
+    println!(
+        "NATIVE_PERF {}",
+        json!({"mode":"embedded-batched","blocks":110,"seconds":elapsed,"blocks_per_second":110.0/elapsed,"hash":store.snapshot_hash().unwrap()})
+    );
+    store.set_catchup(false);
     for _ in 0..106 {
         registry.rollback_tip(&store).unwrap();
     }
@@ -348,7 +320,7 @@ fn pinned_engine_executes_native_six_byte_deposit_withdrawal_and_reorg() {
             .unwrap(),
         sns_before
     );
-    // Exercise the REST adapter against the actual bundled execution process,
+    // Exercise the REST adapter against the actual embedded engine,
     // after its history has been rebuilt from committed native events.
     let store = Arc::new(store);
     let before_queries = store.snapshot_hash().unwrap();

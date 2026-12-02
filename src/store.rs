@@ -16,7 +16,7 @@ use std::{
     io::Read,
     path::{Path, PathBuf},
     sync::{
-        atomic::{AtomicU64, Ordering},
+        atomic::{AtomicBool, AtomicU64, Ordering},
         Mutex,
     },
 };
@@ -145,9 +145,50 @@ pub struct Store {
     pub(crate) format: Format,
     pub(crate) sync_session: Mutex<Option<crate::sync_time::Session>>,
     minimum_free_bytes: AtomicU64,
+    protocol_cache: Mutex<ProtocolCache>,
+    catchup: AtomicBool,
+    commit_interval: AtomicU64,
 }
 
 impl Store {
+    /// Runtime tuning only: no persistent schema or protocol identity changes.
+    pub fn configure_catchup(&self, commit_blocks: u32, cache_mib: u32) -> Result<()> {
+        ensure!(
+            (1..=10).contains(&commit_blocks),
+            "commit interval must be 1..10"
+        );
+        ensure!(cache_mib <= 4096, "protocol cache must be at most 4096 MiB");
+        ensure!(
+            self.undo_retention_blocks
+                .is_none_or(|n| n >= commit_blocks),
+            "undo retention must cover the commit interval"
+        );
+        self.commit_interval
+            .store(u64::from(commit_blocks), Ordering::Relaxed);
+        let mut cache = self
+            .protocol_cache
+            .lock()
+            .map_err(|_| anyhow::anyhow!("protocol cache poisoned"))?;
+        *cache = ProtocolCache::new(cache_mib as usize * 1024 * 1024);
+        Ok(())
+    }
+    pub fn set_catchup(&self, catchup: bool) {
+        self.catchup.store(catchup, Ordering::Relaxed);
+    }
+    pub fn commit_boundary(&self, height: u32) -> bool {
+        !self.catchup.load(Ordering::Relaxed)
+            || u64::from(height) % self.commit_interval.load(Ordering::Relaxed) == 0
+    }
+    pub fn batching(&self) -> bool {
+        self.catchup.load(Ordering::Relaxed) && self.commit_interval.load(Ordering::Relaxed) > 1
+    }
+    /// An immediate commit also makes preceding non-durable transactions durable.
+    pub fn flush(&self) -> Result<()> {
+        let mut tx = self.db.begin_write()?;
+        tx.set_quick_repair(true);
+        tx.commit()?;
+        Ok(())
+    }
     pub fn set_minimum_free_bytes(&self, bytes: u64) -> Result<()> {
         self.minimum_free_bytes.store(bytes, Ordering::Relaxed);
         self.check_free_space()
@@ -204,7 +245,8 @@ impl Store {
             key.starts_with("brc20_engine_"),
             "invalid external metadata namespace"
         );
-        let tx = self.db.begin_write()?;
+        let mut tx = self.db.begin_write()?;
+        tx.set_quick_repair(true);
         {
             let mut meta = tx.open_table(META)?;
             match value {
@@ -624,6 +666,9 @@ impl Store {
             format,
             sync_session: Mutex::new(None),
             minimum_free_bytes: AtomicU64::new(0),
+            protocol_cache: Mutex::new(ProtocolCache::new(256 * 1024 * 1024)),
+            catchup: AtomicBool::new(false),
+            commit_interval: AtomicU64::new(1),
         })
     }
 
@@ -819,9 +864,28 @@ impl Store {
         F: FnOnce(&mut State<'_>) -> Result<BlockStats>,
     {
         self.check_free_space()?;
+        // Serialize cache ownership with writes. An error leaves it empty, so
+        // values from an aborted transaction can never escape into the next one.
+        let mut shared_cache = self
+            .protocol_cache
+            .lock()
+            .map_err(|_| anyhow::anyhow!("protocol cache poisoned"))?;
+        let limit = shared_cache.limit;
+        let mut cache = std::mem::replace(&mut *shared_cache, ProtocolCache::new(limit));
+        if cache
+            .height
+            .is_none_or(|h| h.checked_add(1) != Some(block.height))
+            || cache.blocks >= 1000
+        {
+            cache.clear();
+        }
         let mut transaction = self.db.begin_write()?;
+        if !self.commit_boundary(block.height) {
+            transaction.set_durability(redb::Durability::None);
+        }
         transaction.set_quick_repair(true);
         let stats;
+        let next_cache;
         {
             let mut blocks = transaction.open_table(BLOCKS)?;
             if let Some((_, previous)) = blocks.last()? {
@@ -862,13 +926,9 @@ impl Store {
                 before: BTreeMap::new(),
                 height: block.height,
                 protocol_events: BTreeMap::new(),
-                protocol_cache: RefCell::new(ProtocolCache::new(
-                    self.manifest.plugin_setup.iter().any(|p| {
-                        serde_json::from_str::<serde_json::Value>(&p.parameters).is_ok_and(|v| {
-                            v["profile"] == crate::plugins::brc20::execution::PROFILE
-                        })
-                    }),
-                )),
+                protocol_cache: RefCell::new(cache),
+                pending: BTreeMap::new(),
+                pending_bytes: 0,
                 format: self.format,
                 dictionary: Writer::open(&transaction, dictionary_format, self.manifest.params())?,
                 params: self.manifest.params(),
@@ -917,7 +977,12 @@ impl Store {
                     &serde_json::to_vec(&hashes)?,
                 )?;
             }
+            state.flush_pending()?;
             let undo = encode_undo(state.before)?;
+            let mut cache = state.protocol_cache.into_inner();
+            cache.height = Some(block.height);
+            cache.blocks += 1;
+            next_cache = cache;
             drop(state.table);
             drop(state.dictionary);
             drop(state.activity);
@@ -964,10 +1029,16 @@ impl Store {
         }
         crate::activity::tokens::checkpoint(&transaction)?;
         transaction.commit()?;
+        *shared_cache = next_cache;
         Ok(stats)
     }
 
     pub fn rollback_tip(&self) -> Result<Option<BlockRef>> {
+        let mut cache = self
+            .protocol_cache
+            .lock()
+            .map_err(|_| anyhow::anyhow!("protocol cache poisoned"))?;
+        cache.clear();
         let mut transaction = self.db.begin_write()?;
         transaction.set_quick_repair(true);
         let reverted;
@@ -1245,34 +1316,63 @@ pub struct State<'a> {
     pub(crate) height: u32,
     protocol_events: BTreeMap<String, crate::event_hash::Stream>,
     protocol_cache: RefCell<ProtocolCache>,
+    pending: BTreeMap<Vec<u8>, PendingValue>,
+    pending_bytes: usize,
     format: Format,
     pub(crate) dictionary: Writer<'a>,
     pub(crate) activity: Option<crate::activity::ActivityWriter<'a>>,
     params: ChainParams,
 }
 
-/// Hot native BRC records only. Cache lifetime is exactly one redb transaction;
-/// every write/removal updates it after preserving the original undo value.
+struct PendingValue {
+    logical: Option<Vec<u8>>,
+    encoded: Option<Vec<u8>>,
+}
+
+/// Normalization-decoded token records, retained for at most 1000 blocks and
+/// bounded in bytes/entries. Published only after a successful transaction.
 struct ProtocolCache {
-    enabled: bool,
+    limit: usize,
+    height: Option<u32>,
+    blocks: u32,
     entries: BTreeMap<Vec<u8>, Option<Vec<u8>>>,
     bytes: usize,
     hits: u64,
     misses: u64,
 }
 impl ProtocolCache {
-    fn new(enabled: bool) -> Self {
+    fn new(limit: usize) -> Self {
         Self {
-            enabled,
+            limit,
+            height: None,
+            blocks: 0,
             entries: BTreeMap::new(),
             bytes: 0,
             hits: 0,
             misses: 0,
         }
     }
+    fn clear(&mut self) {
+        self.entries.clear();
+        self.bytes = 0;
+        self.height = None;
+        self.blocks = 0;
+        self.hits = 0;
+        self.misses = 0;
+    }
     fn accepts(&self, key: &[u8]) -> bool {
-        self.enabled
-            && key.strip_prefix(b"plugin/brc20/").is_some_and(|key| {
+        self.limit > 0
+            && [
+                b"plugin/brc20/".as_slice(),
+                b"plugin/ltc20/",
+                b"plugin/drc20/",
+                b"opi/brc20/",
+                b"opi/ltc20/",
+                b"opi/drc20/",
+            ]
+            .iter()
+            .find_map(|prefix| key.strip_prefix(*prefix))
+            .is_some_and(|key| {
                 [
                     b"token/".as_slice(),
                     b"balance/",
@@ -1281,6 +1381,7 @@ impl ProtocolCache {
                     b"program/",
                     b"withdraw/",
                     b"original/",
+                    b"event/",
                 ]
                 .iter()
                 .any(|prefix| key.starts_with(prefix))
@@ -1303,13 +1404,14 @@ impl ProtocolCache {
             return;
         }
         if let Some(previous) = self.entries.remove(key) {
-            self.bytes -= key.len() + previous.as_ref().map_or(0, Vec::len);
+            self.bytes -= key.len() + previous.as_ref().map_or(0, Vec::len) + 128;
         }
-        let bytes = key.len() + value.map_or(0, <[u8]>::len);
-        if bytes > 16 * 1024 * 1024 {
+        let bytes = key.len() + value.map_or(0, <[u8]>::len) + 128;
+        if bytes > self.limit {
             return;
         }
-        if self.entries.len() >= 8192 || self.bytes + bytes > 16 * 1024 * 1024 {
+        // Include a conservative allowance for allocation/tree overhead.
+        if self.entries.len() >= self.limit / 256 || self.bytes + bytes > self.limit {
             self.entries.clear();
             self.bytes = 0;
         }
@@ -1319,7 +1421,59 @@ impl ProtocolCache {
 }
 
 impl State<'_> {
-    /// Hits/misses for the bounded BRC repair cache, not all database IO.
+    fn raw(&self, key: &[u8]) -> Result<Option<Vec<u8>>> {
+        if let Some(value) = self.pending.get(key) {
+            return Ok(value.encoded.clone());
+        }
+        Ok(self
+            .table
+            .get(self.format.key(key).as_ref())?
+            .map(|v| v.value().to_vec()))
+    }
+    fn flush_pending(&mut self) -> Result<()> {
+        for (key, value) in std::mem::take(&mut self.pending) {
+            let key = self.format.key(&key);
+            match value.encoded {
+                Some(value) => {
+                    self.table.insert(key.as_ref(), value.as_slice())?;
+                }
+                None => {
+                    self.table.remove(key.as_ref())?;
+                }
+            }
+        }
+        self.pending_bytes = 0;
+        Ok(())
+    }
+    fn stage(
+        &mut self,
+        key: &[u8],
+        logical: Option<&[u8]>,
+        encoded: Option<Vec<u8>>,
+    ) -> Result<()> {
+        if let Some(old) = self.pending.remove(key) {
+            self.pending_bytes -= key.len()
+                + old.logical.as_ref().map_or(0, Vec::len)
+                + old.encoded.as_ref().map_or(0, Vec::len)
+                + 128;
+        }
+        self.pending_bytes +=
+            key.len() + logical.map_or(0, <[u8]>::len) + encoded.as_ref().map_or(0, Vec::len) + 128;
+        self.pending.insert(
+            key.to_vec(),
+            PendingValue {
+                logical: logical.map(<[u8]>::to_vec),
+                encoded,
+            },
+        );
+        // Bound memory even for unusually large blocks; subsequent writes can
+        // continue to coalesce after this partial flush.
+        if self.pending_bytes >= 16 * 1024 * 1024 {
+            self.flush_pending()?;
+        }
+        Ok(())
+    }
+    /// Hits/misses for the bounded decoded-token cache, not all database IO.
     pub fn protocol_cache_stats(&self) -> (u64, u64, usize) {
         let cache = self.protocol_cache.borrow();
         (cache.hits, cache.misses, cache.bytes)
@@ -1334,12 +1488,22 @@ impl State<'_> {
             }
             keys.push(key.into_owned());
         }
-        Ok(keys)
+        let mut keys: std::collections::BTreeSet<_> = keys.into_iter().collect();
+        for (key, value) in self.pending.range(prefix.to_vec()..) {
+            if !key.starts_with(prefix) {
+                break;
+            }
+            if value.logical.is_some() {
+                keys.insert(key.clone());
+            } else {
+                keys.remove(key);
+            }
+        }
+        Ok(keys.into_iter().collect())
     }
     pub(crate) fn coin(&self, key: &[u8]) -> Result<Option<crate::types::Coin>> {
-        self.table
-            .get(self.format.key(key).as_ref())?
-            .map(|value| self.format.coin(key, value.value()))
+        self.raw(key)?
+            .map(|value| self.format.coin(key, &value))
             .transpose()
     }
     pub(crate) fn latest_protocol_event_index(&self, plugin: &str) -> Result<u64> {
@@ -1374,22 +1538,19 @@ impl State<'_> {
         if let Some(value) = self.protocol_cache.borrow_mut().get(key) {
             return Ok(value);
         }
+        if let Some(value) = self.pending.get(key) {
+            return Ok(value.logical.clone());
+        }
         let value = self
-            .table
-            .get(self.format.key(key).as_ref())?
+            .raw(key)?
             .map(|value| {
                 normalized::decode(
                     self.format,
                     self.params,
                     key,
-                    value.value(),
+                    &value,
                     &mut |id| self.dictionary.owner(id),
-                    &mut |target| {
-                        Ok(self
-                            .table
-                            .get(self.format.key(target).as_ref())?
-                            .map(|v| v.value().to_vec()))
-                    },
+                    &mut |target| self.raw(target),
                 )
                 .map(|v| v.into_owned())
             })
@@ -1427,8 +1588,8 @@ impl State<'_> {
             self.dictionary
                 .encode(self.format, self.params, key, value)?
         };
-        self.table
-            .insert(self.format.key(key).as_ref(), value.as_slice())?;
+        let stored_bytes = value.len();
+        self.stage(key, Some(logical_value), Some(value))?;
         self.protocol_cache
             .borrow_mut()
             .put(key, Some(logical_value));
@@ -1438,13 +1599,13 @@ impl State<'_> {
             std::str::from_utf8(key)
                 .map(std::borrow::Cow::Borrowed)
                 .unwrap_or_else(|_| std::borrow::Cow::Owned(hex::encode(key))),
-            value.len()
+            stored_bytes
         );
         Ok(())
     }
     pub fn remove(&mut self, key: &[u8]) -> Result<()> {
         self.remember(key)?;
-        self.table.remove(self.format.key(key).as_ref())?;
+        self.stage(key, None, None)?;
         self.protocol_cache.borrow_mut().put(key, None);
         log::debug!(
             "Block {}: staged remove key={:?}",

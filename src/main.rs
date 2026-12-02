@@ -19,9 +19,6 @@ async fn main() -> Result<()> {
     )
     .init();
     let args = Args::parse();
-    if let Some(Command::Brc20Execution) = &args.command {
-        return ord_metaprotocols::plugins::brc20::runtime::run(&args).await;
-    }
     if let Some(Command::StateHashes {
         plugin,
         url: Some(url),
@@ -47,15 +44,11 @@ async fn main() -> Result<()> {
     }
     args.validate()?;
     let registry = Arc::new(if args.native_index() {
-        let url = args.brc20_engine_url.clone().expect("validated engine URL");
-        let auth = args
-            .brc20_engine_user
-            .clone()
-            .zip(args.brc20_engine_password.clone());
+        let engine_args = args.clone();
         tokio::task::spawn_blocking(move || {
-            let rpc = ord_metaprotocols::plugins::brc20::execution::HttpRpc::new(&url, auth)?;
+            let rpc = ord_metaprotocols::plugins::brc20::runtime::open(&engine_args)?;
             let engine = Arc::new(ord_metaprotocols::plugins::brc20::execution::Engine::new(
-                Arc::new(rpc),
+                rpc,
             ));
             Registry::with_bitcoin_native(engine)
         })
@@ -94,6 +87,7 @@ async fn main() -> Result<()> {
         retention,
         args.database_cache_mib,
     )?);
+    store.configure_catchup(args.catchup_commit_blocks, args.protocol_cache_mib)?;
     if args.native_index() {
         store.set_minimum_free_bytes(u64::from(args.min_free_gib) * 1024 * 1024 * 1024)?;
     }

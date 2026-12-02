@@ -1,5 +1,5 @@
-//! Serialized local execution, with an engine-first durable commit protocol.
-//! The engine is a separate, checksum-pinned component (see vendor/brc20-prog/).
+//! Serialized embedded execution with coordinated durable checkpoints.
+//! The engine source is checksum-pinned (see vendor/brc20-prog/).
 use crate::{store::Store, types::BlockRef};
 use anyhow::{ensure, Context, Result};
 use serde::{Deserialize, Serialize};
@@ -16,73 +16,12 @@ pub const HISTORY: u32 = 128;
 pub const EVM_CHAIN_ID: u64 = 0x4252433230;
 pub const PROFILE: &str = "brc20-native-repair-v1";
 const INTENT: &str = "brc20_engine_intent_v1";
+const BATCH: &str = "brc20_engine_batch_v1";
 
 pub trait Rpc: Send + Sync {
-    /// An error may follow a remote write. Callers must stop and reconcile,
-    /// never retry a mutating call on transport/error-response ambiguity.
+    /// An error may follow a partial engine write. Stop and reconcile rather
+    /// than retrying a mutating call with an uncertain outcome.
     fn call(&self, method: &str, params: Value) -> Result<Value>;
-}
-
-pub struct HttpRpc {
-    client: reqwest::blocking::Client,
-    url: reqwest::Url,
-    auth: Option<(String, String)>,
-}
-impl HttpRpc {
-    pub fn new(url: &str, auth: Option<(String, String)>) -> Result<Self> {
-        let url = reqwest::Url::parse(url).context("invalid engine URL")?;
-        ensure!(
-            url.scheme() == "http"
-                && matches!(url.host_str(), Some("127.0.0.1" | "[::1]" | "::1"))
-                && url.username().is_empty()
-                && url.password().is_none()
-                && url.query().is_none()
-                && url.fragment().is_none()
-                && url.path() == "/",
-            "engine URL must be a loopback HTTP origin without credentials"
-        );
-        Ok(Self {
-            client: reqwest::blocking::Client::builder()
-                .no_proxy()
-                .redirect(reqwest::redirect::Policy::none())
-                .connect_timeout(std::time::Duration::from_secs(5))
-                .timeout(std::time::Duration::from_secs(300))
-                .build()?,
-            url,
-            auth,
-        })
-    }
-}
-impl Rpc for HttpRpc {
-    fn call(&self, method: &str, params: Value) -> Result<Value> {
-        let mut request = self.client.post(self.url.clone()).json(&json!({
-            "jsonrpc":"2.0", "id":1, "method":method, "params":params,
-        }));
-        if let Some((user, password)) = &self.auth {
-            request = request.basic_auth(user, Some(password));
-        }
-        // Do not include reqwest's URL-bearing error or private RPC response in diagnostics.
-        let response = request.send().map_err(|_| {
-            anyhow::anyhow!("engine transport failed for {method}; reconcile before retry")
-        })?;
-        ensure!(
-            response.status().is_success(),
-            "engine HTTP failure for {method}; reconcile before retry"
-        );
-        let value: Value = response.json().context("invalid engine JSON response")?;
-        ensure!(
-            value["id"] == json!(1) && value["jsonrpc"] == "2.0",
-            "invalid engine RPC envelope"
-        );
-        ensure!(
-            value.get("error").is_none_or(Value::is_null),
-            "engine rejected {method}; reconcile before retry"
-        );
-        value
-            .get("result")
-            .cloned()
-            .context("missing engine result")
-    }
 }
 
 #[derive(Clone, Debug, Serialize, Deserialize)]
@@ -96,11 +35,15 @@ struct Intent {
 struct ContextState {
     block: Option<BlockRef>,
     transactions: u64,
+    defer_commit: bool,
+    batch: bool,
 }
 
 pub struct Engine {
     rpc: Arc<dyn Rpc>,
     context: Mutex<ContextState>,
+    batch_tip: Mutex<Option<BlockRef>>,
+    verified_tip: Mutex<Option<BlockRef>>,
 }
 impl Engine {
     /// Address parsing is part of the pinned engine ABI; do not substitute a
@@ -120,6 +63,8 @@ impl Engine {
         Self {
             rpc,
             context: Mutex::new(ContextState::default()),
+            batch_tip: Mutex::new(None),
+            verified_tip: Mutex::new(None),
         }
     }
     fn call(&self, method: &str, params: Value) -> Result<Value> {
@@ -162,15 +107,67 @@ impl Engine {
             .context
             .lock()
             .map_err(|_| anyhow::anyhow!("engine context poisoned"))?;
+        *self
+            .batch_tip
+            .lock()
+            .map_err(|_| anyhow::anyhow!("engine batch poisoned"))? = None;
+        *self
+            .verified_tip
+            .lock()
+            .map_err(|_| anyhow::anyhow!("engine checkpoint poisoned"))? = None;
         let tip = store.tip()?;
         let intent: Option<Intent> = store.external_metadata(INTENT)?;
-        if tip.as_ref().is_none_or(|t| t.height < ACTIVATION) && intent.is_none() {
+        let batch: Option<BlockRef> = store.external_metadata(BATCH)?;
+        if tip.as_ref().is_none_or(|t| t.height < ACTIVATION) && intent.is_none() && batch.is_none()
+        {
             *context = ContextState::default();
             return Ok(());
         }
         self.call("brc20_clearCaches", json!([]))?;
         let height = self.height()?;
         let tip = tip.context("missing native checkpoint for engine recovery")?;
+        if let Some(base) = batch {
+            ensure!(intent.is_none(), "overlapping engine recovery records");
+            ensure!(
+                tip.height >= base.height
+                    && tip.height <= base.height + 10
+                    && height >= base.height
+                    && height <= base.height + 10,
+                "checkpoint outside engine catch-up batch"
+            );
+            ensure!(
+                store.block(base.height)?.is_some_and(|b| b.block == base),
+                "batch base checkpoint mismatch"
+            );
+            if height > tip.height {
+                self.check_hash(&tip)?;
+                self.call("brc20_reorg", json!([tip.height]))?;
+            } else if height < tip.height {
+                // Only the bounded, explicitly recorded tail can be replayed.
+                let checkpoint = store
+                    .block(height)?
+                    .context("missing engine batch checkpoint")?
+                    .block;
+                self.check_hash(&checkpoint)?;
+                store.ensure_rollback_to(Some(height))?;
+                while store.tip()?.is_some_and(|b| b.height > height) {
+                    store.rollback_tip()?;
+                }
+            }
+            let shared = store.tip()?.context("missing batch recovery checkpoint")?;
+            ensure!(
+                self.height()? == shared.height,
+                "batch recovery height mismatch"
+            );
+            self.check_hash(&shared)?;
+            store.set_external_metadata::<BlockRef>(BATCH, None)?;
+            *self
+                .batch_tip
+                .lock()
+                .map_err(|_| anyhow::anyhow!("engine batch poisoned"))? = None;
+            *context = ContextState::default();
+            return Ok(());
+        }
         if let Some(intent) = intent.as_ref().filter(|i| i.rollback) {
             ensure!(
                 intent.previous.height == intent.target.height + 1
@@ -238,17 +235,57 @@ impl Engine {
         if block.height < ACTIVATION {
             return Ok(());
         }
+        let live = self
+            .batch_tip
+            .lock()
+            .map_err(|_| anyhow::anyhow!("engine batch poisoned"))?
+            .clone();
+        let trusted = self
+            .verified_tip
+            .lock()
+            .map_err(|_| anyhow::anyhow!("engine checkpoint poisoned"))?
+            .as_ref()
+            == store.tip()?.as_ref();
+        if store.batching() && block.height > ACTIVATION {
+            if live.is_none() && !trusted {
+                self.reconcile(store)?;
+            }
+            let previous = store.tip()?.context("missing native batch prefix")?;
+            ensure!(
+                previous.height + 1 == block.height && previous.hash == block.previous_hash,
+                "engine batch does not extend native prefix"
+            );
+            ensure!(
+                self.height()? == previous.height,
+                "engine batch height mismatch"
+            );
+            self.check_hash(&previous)?;
+            if let Some(live) = live {
+                ensure!(live == previous, "engine batch checkpoint changed");
+            } else {
+                self.validate_capabilities()?;
+                store.set_external_metadata(BATCH, Some(&previous))?;
+            }
+            *self
+                .batch_tip
+                .lock()
+                .map_err(|_| anyhow::anyhow!("engine batch poisoned"))? = Some(previous);
+            *self
+                .context
+                .lock()
+                .map_err(|_| anyhow::anyhow!("engine context poisoned"))? = ContextState {
+                block: Some(block.clone()),
+                transactions: 0,
+                defer_commit: !store.commit_boundary(block.height),
+                batch: true,
+            };
+            return Ok(());
+        }
+        if live.is_some() {
+            self.flush(store)?;
+        }
         self.reconcile(store)?;
-        let version = self.call("brc20_version", json!([]))?;
-        ensure!(
-            version.as_str() == Some("0.17.0"),
-            "expected local brc20-prog 0.17.0"
-        );
-        let capabilities = self.call("brc20_nativeRepairInfo", json!([]))?;
-        ensure!(capabilities["version"] == "0.17.0" && capabilities["native_bridge_version"]==1 && capabilities["reorg_history"] == HISTORY
-            && capabilities["record_traces"] == true
-            && matches!(capabilities["network"].as_str(), Some("mainnet" | "bitcoin")),
-            "engine requires the pinned native build, 128-block history, mainnet and traces enabled");
+        self.validate_capabilities()?;
         let previous = store
             .tip()?
             .context("programmable replay requires its native prefix")?;
@@ -293,7 +330,21 @@ impl Engine {
             .map_err(|_| anyhow::anyhow!("engine context poisoned"))? = ContextState {
             block: Some(block.clone()),
             transactions: 0,
+            ..Default::default()
         };
+        Ok(())
+    }
+    fn validate_capabilities(&self) -> Result<()> {
+        let version = self.call("brc20_version", json!([]))?;
+        ensure!(
+            version.as_str() == Some("0.17.0"),
+            "expected local brc20-prog 0.17.0"
+        );
+        let capabilities = self.call("brc20_nativeRepairInfo", json!([]))?;
+        ensure!(capabilities["version"] == "0.17.0" && capabilities["native_bridge_version"]==1 && capabilities["reorg_history"] == HISTORY
+            && capabilities["record_traces"] == true
+            && matches!(capabilities["network"].as_str(), Some("mainnet" | "bitcoin")),
+            "engine requires the pinned native build, 128-block history, mainnet and traces enabled");
         Ok(())
     }
     /// Issue one transaction, appending the block context after operation-specific parameters.
@@ -335,7 +386,8 @@ impl Engine {
             .context("engine transaction count overflow")?;
         Ok(result)
     }
-    /// Engine commit happens inside the native write transaction, before redb commit.
+    /// Finalize every block. At a durable boundary the engine commits first,
+    /// inside the native write transaction; intervening catch-up blocks stay cached.
     pub fn finalize(&self, block: &BlockRef) -> Result<String> {
         self.finalize_checked(block, None)
     }
@@ -365,7 +417,9 @@ impl Engine {
             expected.is_none_or(|expected| expected == trace),
             "local execution replay trace differs from committed native history"
         );
-        self.call("brc20_commitToDatabase", json!([]))?;
+        if !context.defer_commit {
+            self.call("brc20_commitToDatabase", json!([]))?;
+        }
         Ok(trace.to_string())
     }
 
@@ -459,6 +513,7 @@ impl Engine {
                 .map_err(|_| anyhow::anyhow!("engine context poisoned"))? = ContextState {
                 block: Some(block.clone()),
                 transactions: 0,
+                ..Default::default()
             };
             for event in data["events"]
                 .as_array()
@@ -584,15 +639,62 @@ impl Engine {
             store.tip()?.as_ref() == Some(block),
             "native commit checkpoint mismatch"
         );
-        store.set_external_metadata::<Intent>(INTENT, None)?;
-        *self
+        let mut context = self
             .context
             .lock()
-            .map_err(|_| anyhow::anyhow!("engine context poisoned"))? = ContextState::default();
+            .map_err(|_| anyhow::anyhow!("engine context poisoned"))?;
+        if context.batch {
+            if context.defer_commit {
+                *self
+                    .batch_tip
+                    .lock()
+                    .map_err(|_| anyhow::anyhow!("engine batch poisoned"))? = Some(block.clone());
+            } else {
+                store.set_external_metadata::<BlockRef>(BATCH, None)?;
+                *self
+                    .batch_tip
+                    .lock()
+                    .map_err(|_| anyhow::anyhow!("engine batch poisoned"))? = None;
+            }
+        } else {
+            store.set_external_metadata::<Intent>(INTENT, None)?;
+        }
+        *context = ContextState::default();
+        *self
+            .verified_tip
+            .lock()
+            .map_err(|_| anyhow::anyhow!("engine checkpoint poisoned"))? = Some(block.clone());
+        Ok(())
+    }
+    /// Flush only a complete in-memory prefix, never an interrupted block.
+    pub fn flush(&self, store: &Store) -> Result<()> {
+        let context = self
+            .context
+            .lock()
+            .map_err(|_| anyhow::anyhow!("engine context poisoned"))?;
+        let mut batch_tip = self
+            .batch_tip
+            .lock()
+            .map_err(|_| anyhow::anyhow!("engine batch poisoned"))?;
+        if let Some(tip) = batch_tip.as_ref() {
+            ensure!(
+                context.block.is_none(),
+                "cannot flush an interrupted engine block"
+            );
+            ensure!(
+                store.tip()?.as_ref() == Some(tip) && self.height()? == tip.height,
+                "engine flush checkpoint mismatch"
+            );
+            self.check_hash(tip)?;
+            self.call("brc20_commitToDatabase", json!([]))?;
+            store.set_external_metadata::<BlockRef>(BATCH, None)?;
+            *batch_tip = None;
+        }
         Ok(())
     }
     /// Roll back one shared block with an intent. Engine first; startup completes native undo.
     pub fn rollback(&self, store: &Store) -> Result<()> {
+        self.flush(store)?;
         let tip = store.tip()?.context("missing rollback tip")?;
         if tip.height < ACTIVATION {
             store.rollback_tip()?;

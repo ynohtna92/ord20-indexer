@@ -71,7 +71,8 @@ for transaction and staged entry-change details.
 
 For Bitcoin mainnet, use [native Bitcoin deployment](docs/operations.md).
 It runs BRC-20, SNS and bitmap in one database with a pinned local BRC-20
-execution component. Both services use the same executable and configuration. Select `BITCOIN_NATIVE=true` explicitly; `standard` alone
+execution component, always embedded in the indexer process using its existing
+RocksDB directory. Select `BITCOIN_NATIVE=true` explicitly; `standard` alone
 retains the older classic semantics. Existing classic databases require a
 separate historical replay and verification before cutover. Changing a flag
 cannot upgrade historical protocol state.

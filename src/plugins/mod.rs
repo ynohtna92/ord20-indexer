@@ -154,6 +154,7 @@ impl Registry {
     }
     pub fn reconcile_engines(&self, store: &crate::store::Store) -> Result<()> {
         for engine in self.iter().filter_map(|p| p.engine()) {
+            engine.flush(store)?;
             engine.reconcile(store)?;
         }
         Ok(())

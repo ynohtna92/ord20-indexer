@@ -209,7 +209,6 @@ fn cli_exposes_runtime_query_and_explicit_execution_recovery_commands() {
     assert_eq!(
         names,
         [
-            "brc20-execution",
             "index",
             "monitor",
             "query",
@@ -220,7 +219,13 @@ fn cli_exposes_runtime_query_and_explicit_execution_recovery_commands() {
         ]
     );
     let directory = tempfile::tempdir().unwrap();
-    for removed in ["migrate-storage", "benchmark", "reindex", "merge-bitmaps"] {
+    for removed in [
+        "migrate-storage",
+        "benchmark",
+        "reindex",
+        "merge-bitmaps",
+        "brc20-execution",
+    ] {
         let result = Command::new(env!("CARGO_BIN_EXE_ord-metaprotocols"))
             .arg(removed)
             .current_dir(directory.path())
