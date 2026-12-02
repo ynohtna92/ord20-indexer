@@ -1,4 +1,4 @@
-# ord-metaprotocols 0.1.0
+# ord-metaprotocols 0.1.1
 
 Standalone Ordinal meta-protocols indexer for Bitcoin, Litecoin and Dogecoin.
 Reads directly from Core, follows the tip and runs token, name and map plugins.
